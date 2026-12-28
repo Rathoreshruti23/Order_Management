@@ -43,7 +43,7 @@ public class GlobalExceptionHandler { //makes this class a global error handler.
         return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
     }
 
-    @ExceptionHandler({InvalidOrderException.class, InvalidProductException.class})
+    @ExceptionHandler({InvalidOrderException.class, InvalidProductException.class, InvalidPasswordResetException.class})
     public ResponseEntity<Map<String, String>> handleInvalidRequest(RuntimeException ex) {
         Map<String, String> error = new HashMap<>();
         error.put("error", ex.getMessage());

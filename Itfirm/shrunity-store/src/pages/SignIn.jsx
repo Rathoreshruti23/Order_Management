@@ -4,7 +4,6 @@ import AuthLayout from '../components/AuthLayout';
 import Field from '../components/Field';
 import GoogleAuthButton from '../components/GoogleAuthButton';
 import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
 import { authService } from '../services/authService';
 import { getErrorMessage, isAuthFailure } from '../services/api';
 import { validateEmail, validateSignIn } from '../utils/validators';
@@ -16,14 +15,14 @@ export function destinationFrom(location) {
 
 export default function SignIn() {
   const { signIn, signInWithGoogle, isAuthenticated } = useAuth();
-  const { push } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [values, setValues] = useState({ email: '', password: '', remember: false });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [resetMode, setResetMode] = useState(false);
+  const [resetMode, setResetMode] = useState(() => new URLSearchParams(location.search).has('reset'));
+  const [linkSentTo, setLinkSentTo] = useState('');
 
   if (isAuthenticated) return <Navigate to={destinationFrom(location)} replace />;
 
@@ -56,8 +55,7 @@ export default function SignIn() {
     setFormError('');
     try {
       await authService.forgotPassword(values.email);
-      push('If an account exists for that email, a reset link is on its way.');
-      setResetMode(false);
+      setLinkSentTo(values.email.trim());
     } catch (err) {
       setFormError(getErrorMessage(err, "We couldn't send the reset link. Please try again."));
     } finally {
@@ -76,8 +74,15 @@ export default function SignIn() {
   };
 
   return (
-    <AuthLayout title={resetMode ? 'Reset your password' : 'Welcome back'} subtitle={location.state?.from ? 'Sign in to continue where you left off.' : 'Sign in to see your orders and check out faster.'}>
-      {resetMode ? (
+    <AuthLayout title={resetMode ? 'Reset your password' : 'Welcome back'} subtitle={resetMode ? (linkSentTo ? 'Check your inbox.' : "We'll email you a link to choose a new one.") : location.state?.from ? 'Sign in to continue where you left off.' : 'Sign in to see your orders and check out faster.'}>
+      {resetMode && linkSentTo ? (
+        <div className="space-y-5" role="status">
+          <p>If there&apos;s an account for <span className="break-words font-medium">{linkSentTo}</span>, a reset link is on its way. It works for 30 minutes.</p>
+          <p className="text-sm text-ink-soft">Nothing yet? Check your spam folder. You can ask for another link after a minute.</p>
+          <button type="button" onClick={() => setLinkSentTo('')} className="btn btn-outline w-full py-3">Send another link</button>
+          <button type="button" onClick={() => { setResetMode(false); setLinkSentTo(''); }} className="w-full text-sm underline underline-offset-4">Back to sign in</button>
+        </div>
+      ) : resetMode ? (
         <form onSubmit={reset} noValidate className="space-y-5">
           <Field label="Email address" type="email" name="email" autoComplete="email" value={values.email} onChange={set('email')} error={errors.email} />
           {formError && <p className="text-sm text-red-700" role="alert">{formError}</p>}

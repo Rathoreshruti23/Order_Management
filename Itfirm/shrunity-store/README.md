@@ -50,7 +50,7 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |
@@ -58,7 +58,8 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/pr
 | `POST /auth/register` | `{ fullName, email, password }` | `{ token, user }` (omit `token` if email verification is required) |
 | `POST /auth/google` | `{ idToken }` (Google ID token) | `{ token, user }` |
 | `GET /auth/me` | Bearer token | `{ id, fullName, email, admin, avatarUrl? }` |
-| `POST /auth/forgot-password` | `{ email }` | 2xx |
+| `POST /auth/forgot-password` | `{ email }` | 202 for any address; 503 if the backend has no mail server |
+| `POST /auth/reset-password` | `{ token, password }` | 204; the emailed link is `/reset-password#token=...` |
 | `GET /products` | `category, q, sort, maxPrice, trending, isNew, limit` | `Product[]` or Spring `Page` |
 | `GET /products/{id}` | | `Product` |
 | `POST /products`, `PUT /products/{id}` (admin) | `Product` without `id`, `rating` and `reviewCount` | `Product` |

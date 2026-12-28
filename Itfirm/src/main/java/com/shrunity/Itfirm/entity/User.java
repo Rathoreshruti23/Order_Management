@@ -2,6 +2,8 @@ package com.shrunity.Itfirm.entity;
 
 import jakarta.persistence.*;
 
+import java.time.Instant;
+
 @Entity
 @Table(name = "users")
 public class User {
@@ -23,6 +25,12 @@ public class User {
 
     private boolean enabled = true;
 
+    /** SHA-256 of the latest password reset token, or null. The token itself is only ever in the email. */
+    @Column(length = 64, unique = true)
+    private String resetTokenHash;
+
+    private Instant resetRequestedAt;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getFullName() { return fullName; }
@@ -36,5 +44,9 @@ public class User {
     public void setRole(Role role) { this.role = role; }
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public String getResetTokenHash() { return resetTokenHash; }
+    public void setResetTokenHash(String resetTokenHash) { this.resetTokenHash = resetTokenHash; }
+    public Instant getResetRequestedAt() { return resetRequestedAt; }
+    public void setResetRequestedAt(Instant resetRequestedAt) { this.resetRequestedAt = resetRequestedAt; }
 
 }

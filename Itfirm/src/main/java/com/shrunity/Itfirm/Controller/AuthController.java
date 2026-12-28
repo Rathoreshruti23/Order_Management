@@ -1,15 +1,19 @@
 package com.shrunity.Itfirm.Controller;
 
+import com.shrunity.Itfirm.DTO.request.ForgotPasswordRequest;
 import com.shrunity.Itfirm.DTO.request.LoginRequest;
 import com.shrunity.Itfirm.DTO.request.RegisterRequest;
+import com.shrunity.Itfirm.DTO.request.ResetPasswordRequest;
 import com.shrunity.Itfirm.DTO.response.AuthResponse;
 import com.shrunity.Itfirm.DTO.response.UserResponse;
 import com.shrunity.Itfirm.Repository.UserRepository;
 import com.shrunity.Itfirm.Service.CustomUserDetailsService;
+import com.shrunity.Itfirm.Service.PasswordResetService;
 import com.shrunity.Itfirm.entity.Role;
 import com.shrunity.Itfirm.entity.User;
 import com.shrunity.Itfirm.util.JwtUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -34,6 +38,7 @@ import java.util.Map;
         private final AuthenticationManager authenticationManager;
         private final JwtUtil jwtUtil;
         private final CustomUserDetailsService userDetailsService;
+        private final PasswordResetService passwordResetService;
 
         @PostMapping("/register")
         public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
@@ -59,6 +64,25 @@ import java.util.Map;
 
             User user = userRepository.findByEmail(req.getEmail()).orElseThrow();
             return ResponseEntity.ok(new AuthResponse(token, UserResponse.from(user)));
+        }
+
+        // The answer is the same whether or not the account exists
+        @PostMapping("/forgot-password")
+        public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordRequest req) {
+            if (!passwordResetService.isAvailable()) {
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(Map.of("error", "Password reset isn't available right now. Please contact us."));
+            }
+            if (req.email() != null && !req.email().isBlank()) {
+                passwordResetService.sendLink(req.email().trim());
+            }
+            return ResponseEntity.accepted().build();
+        }
+
+        @PostMapping("/reset-password")
+        public ResponseEntity<Void> resetPassword(@RequestBody ResetPasswordRequest req) {
+            passwordResetService.reset(req.token(), req.password());
+            return ResponseEntity.noContent().build();
         }
 
         @GetMapping("/me")

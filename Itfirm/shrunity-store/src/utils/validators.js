@@ -12,7 +12,17 @@ export function validatePassword(v) {
   if (!v) return 'Enter a password.';
   if (v.length < 8) return 'Use at least 8 characters.';
   if (!/[A-Za-z]/.test(v) || !/\d/.test(v)) return 'Include at least one letter and one number.';
+  if (new TextEncoder().encode(v).length > 72) return 'Use at most 72 characters.';
   return '';
+}
+
+export function validateNewPassword({ password, confirmPassword }) {
+  const errors = {};
+  const pwError = validatePassword(password);
+  if (pwError) errors.password = pwError;
+  if (!confirmPassword) errors.confirmPassword = 'Re-enter your password.';
+  else if (confirmPassword !== password) errors.confirmPassword = 'Passwords do not match.';
+  return errors;
 }
 
 export function validateSignUp({ fullName, email, password, confirmPassword, terms }) {
@@ -20,10 +30,7 @@ export function validateSignUp({ fullName, email, password, confirmPassword, ter
   if (!fullName?.trim() || fullName.trim().length < 2) errors.fullName = 'Enter your full name.';
   const emailError = validateEmail(email);
   if (emailError) errors.email = emailError;
-  const pwError = validatePassword(password);
-  if (pwError) errors.password = pwError;
-  if (!confirmPassword) errors.confirmPassword = 'Re-enter your password.';
-  else if (confirmPassword !== password) errors.confirmPassword = 'Passwords do not match.';
+  Object.assign(errors, validateNewPassword({ password, confirmPassword }));
   if (!terms) errors.terms = 'Accept the terms to create an account.';
   return errors;
 }
