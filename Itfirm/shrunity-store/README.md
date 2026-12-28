@@ -45,11 +45,12 @@ src/
 
 - Add to Cart works for guests; the cart lives in `localStorage` (`shrunity.cart.v1`).
 - **Buy Now** adds the item and goes to `/checkout`. **Proceed to Checkout** goes to `/checkout`. If the user is signed out, `ProtectedRoute` redirects to `/signin` and remembers the target; after sign-in or sign-up (email or Google) they return to it, with the cart intact.
-- Signed-in carts are saved to the backend as a debounced snapshot (`PUT /cart`). Failures are ignored.
+- On sign-in the saved cart is loaded and merged with anything added as a guest. Changes are then saved as a debounced snapshot (`PUT /cart`), and signing out empties the cart on that device. Failures are ignored.
+- With `VITE_USE_MOCK_DATA=true`, checkout can't complete: demo products don't exist in the backend.
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products` and `/products/{id}`. The other calls below are not built yet.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products`, `/products/{id}`, `/cart` and `/orders`. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |
@@ -60,7 +61,7 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/pr
 | `POST /auth/forgot-password` | `{ email }` | 2xx |
 | `GET /products` | `category, q, sort, maxPrice, trending, isNew, limit` | `Product[]` or Spring `Page` |
 | `GET /products/{id}` | | `Product` |
-| `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | |
+| `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp` |
 | `POST /orders` | `{ items, shippingAddress, paymentMethod }` | `Order` |
 | `GET /orders` | | `Order[]` or `Page` |
 | `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |

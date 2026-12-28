@@ -1,5 +1,6 @@
 package com.shrunity.Itfirm.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -64,4 +65,10 @@ public class Product {
     @Column(name = "tag")
     @BatchSize(size = 100)
     private List<String> tags = new ArrayList<>();
+
+    /** What the customer pays: the sale price if there is one. */
+    @JsonIgnore
+    public int getSellingPrice() {
+        return salePrice != null ? salePrice : price;
+    }
 }

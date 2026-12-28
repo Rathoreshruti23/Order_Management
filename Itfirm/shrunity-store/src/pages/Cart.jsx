@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import SafeImage from '../components/SafeImage';
-import { EmptyState } from '../components/StateViews';
+import { EmptyState, PageLoader } from '../components/StateViews';
 import { FREE_SHIPPING_THRESHOLD } from '../config';
 import { useCart } from '../context/CartContext';
 import { formatINR } from '../utils/format';
@@ -24,9 +24,10 @@ export function OrderSummary({ children }) {
 }
 
 export default function Cart() {
-  const { items, updateQty, removeItem, maxQty } = useCart();
+  const { items, restoring, updateQty, removeItem, maxQty } = useCart();
   const navigate = useNavigate();
 
+  if (items.length === 0 && restoring) return <PageLoader label="Loading your cart…" />;
   if (items.length === 0) {
     return (
       <div className="container-page py-10">

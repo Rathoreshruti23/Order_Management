@@ -43,6 +43,13 @@ public class GlobalExceptionHandler { //makes this class a global error handler.
         return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
     }
 
+    @ExceptionHandler(InvalidOrderException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidOrder(InvalidOrderException ex) {
+        Map<String, String> error = new HashMap<>();
+        error.put("error", ex.getMessage());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(InvalidPriceException.class)
     public ResponseEntity<Map<String, String>> handleInvalidPrice(InvalidPriceException ex) {
         Map<String, String> error = new HashMap<>();

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Field from '../components/Field';
-import { EmptyState } from '../components/StateViews';
+import { EmptyState, PageLoader } from '../components/StateViews';
 import { OrderSummary } from './Cart';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -12,7 +12,7 @@ import { validateAddress } from '../utils/validators';
 
 export default function Checkout() {
   const { user } = useAuth();
-  const { items, clear } = useCart();
+  const { items, restoring, clear } = useCart();
   const { push } = useToast();
   const navigate = useNavigate();
   const [form, setForm] = useState({ fullName: user?.fullName || user?.name || '', phone: '', line1: '', city: '', state: '', pincode: '' });
@@ -27,6 +27,7 @@ export default function Checkout() {
     onChange: (e) => setForm((f) => ({ ...f, [name]: e.target.value })),
   });
 
+  if (items.length === 0 && restoring) return <PageLoader label="Loading your cart…" />;
   if (items.length === 0) {
     return (
       <div className="container-page py-10">

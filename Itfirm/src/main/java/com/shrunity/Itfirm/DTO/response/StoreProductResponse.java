@@ -29,7 +29,7 @@ public record StoreProductResponse(
                 p.getProductName(),
                 p.getCategory(),
                 p.getPrice(),
-                p.getSalePrice() != null ? p.getSalePrice() : p.getPrice(),
+                p.getSellingPrice(),
                 p.getRating() != null ? p.getRating() : 0,
                 p.getReviewCount() != null ? p.getReviewCount() : 0,
                 p.getSizes() != null ? p.getSizes() : List.of(),
