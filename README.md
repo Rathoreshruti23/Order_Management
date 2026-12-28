@@ -58,6 +58,18 @@ H2 console (dev profile): `http://localhost:8080/h2-console`
 
 Coverage report: `target/site/jacoco/index.html`
 
+## Running in Production
+
+Start the backend with the `prod` profile and set these environment variables. Never commit their values.
+
+| Variable | Needed | What it is |
+| --- | --- | --- |
+| `DB_URL` | Yes | Database address, like `jdbc:mysql://db.example.com:3306/shrunity` |
+| `DB_USERNAME`, `DB_PASSWORD` | Yes | Database login. Use its own user, not `root` |
+| `JWT_SECRET` | Yes | Random text of at least 32 characters |
+| `CORS_ALLOWED_ORIGINS` | For the storefront | The storefront's address, like `https://shop.example.com` |
+| `STOREFRONT_URL`, `MAIL_FROM`, `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | For emails | Where links in emails point, the sender, and the mail server |
+
 ## Authentication Flow
 
 1. `POST /api/v1/auth/register` – create an account
