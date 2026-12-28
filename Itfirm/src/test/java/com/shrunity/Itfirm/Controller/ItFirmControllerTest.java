@@ -257,6 +257,7 @@ public class ItFirmControllerTest {
     // =========================================================
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     public void testDeleteAllProduct() throws Exception {
 
         when(service.deleteAll())
