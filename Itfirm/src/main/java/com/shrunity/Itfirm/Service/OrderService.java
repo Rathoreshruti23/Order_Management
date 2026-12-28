@@ -7,6 +7,8 @@ import com.shrunity.Itfirm.DTO.response.OrderResponse;
 import com.shrunity.Itfirm.DTO.response.PageResponse;
 import com.shrunity.Itfirm.Repository.OrderRepository;
 import com.shrunity.Itfirm.Repository.ProductRepository;
+import com.shrunity.Itfirm.Service.OrderEmails.News;
+import com.shrunity.Itfirm.Service.OrderEmails.OrderChanged;
 import com.shrunity.Itfirm.entity.CustomerOrder;
 import com.shrunity.Itfirm.entity.OrderItem;
 import com.shrunity.Itfirm.entity.OrderStatus;
@@ -15,6 +17,7 @@ import com.shrunity.Itfirm.entity.User;
 import com.shrunity.Itfirm.exception.InvalidOrderException;
 import com.shrunity.Itfirm.exception.OrderNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -36,6 +39,7 @@ public class OrderService {
     private final ProductRepository productRepository;
     private final CartService cartService;
     private final StockService stockService;
+    private final ApplicationEventPublisher events;
 
     /** Places the order at our own prices and empties the user's saved cart. */
     public OrderResponse place(User user, OrderRequest request) {
@@ -54,7 +58,7 @@ public class OrderService {
         orderRepository.save(order);
 
         cartService.clear(user.getId());
-        return OrderResponse.from(order);
+        return announce(News.PLACED, order);
     }
 
     @Transactional(readOnly = true)
@@ -74,7 +78,7 @@ public class OrderService {
         }
         order.setStatus(OrderStatus.CANCELLED);
         stockService.putBack(order.getItems());
-        return OrderResponse.from(order);
+        return announce(News.CANCELLED_BY_CUSTOMER, order);
     }
 
     /** Every customer's orders, newest first, optionally with one status only. For admins. */
@@ -99,7 +103,19 @@ public class OrderService {
             stockService.putBack(order.getItems());
         }
         order.setStatus(status);
+        if (OrderStatus.SHIPPED.equals(status)) {
+            announce(News.SHIPPED, order);
+        } else if (OrderStatus.CANCELLED.equals(status)) {
+            announce(News.CANCELLED_BY_SHOP, order);
+        }
         return AdminOrderResponse.from(order);
+    }
+
+    /** Has the customer emailed once this change is saved. */
+    private OrderResponse announce(News news, CustomerOrder order) {
+        OrderResponse response = OrderResponse.from(order);
+        events.publishEvent(new OrderChanged(news, order.getUser().getEmail(), response));
+        return response;
     }
 
     private CustomerOrder findForUpdate(Long orderId) {

@@ -50,7 +50,7 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |
@@ -58,11 +58,14 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/pr
 | `POST /auth/register` | `{ fullName, email, password }` | `{ token, user }` (omit `token` if email verification is required) |
 | `POST /auth/google` | `{ idToken }` (Google ID token) | `{ token, user }` |
 | `GET /auth/me` | Bearer token | `{ id, fullName, email, admin, avatarUrl? }` |
-| `POST /auth/forgot-password` | `{ email }` | 2xx |
+| `POST /auth/forgot-password` | `{ email }` | 202 for any address; 503 if the backend has no mail server |
+| `POST /auth/reset-password` | `{ token, password }` | 204; the emailed link is `/reset-password#token=...` |
 | `GET /products` | `category, q, sort, maxPrice, trending, isNew, limit` | `Product[]` or Spring `Page` |
 | `GET /products/{id}` | | `Product` |
 | `POST /products`, `PUT /products/{id}` (admin) | `Product` without `id`, `rating` and `reviewCount` | `Product` |
 | `DELETE /products/{id}` (admin) | | 2xx |
+| `POST /admin/images` (admin) | multipart form, the photo as `file` | `{ image }`, to save as the product's `image` |
+| `GET /images/{id}` | | the photo |
 | `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp, available` |
 | `POST /orders` | `{ items, shippingAddress, paymentMethod }` | `Order` |
 | `GET /orders` | | `Order[]` or `Page` |
@@ -83,7 +86,9 @@ Backend notes:
 
 ## Images
 
-Product images are Unsplash URLs in `src/data/products.js` and `src/data/categories.js`. If one fails to load, the UI shows a placeholder. Check each image matches its product and swap URLs freely. Replace the sample reviews in `src/data/reviews.js` and the placeholder privacy/terms text before launch.
+A product's `image` is a web address, or `/images/{id}` for a photo uploaded by an admin, which is relative to `VITE_API_BASE_URL`.
+
+Demo product images are Unsplash URLs in `src/data/products.js` and `src/data/categories.js`. If one fails to load, the UI shows a placeholder. Check each image matches its product and swap URLs freely. Replace the sample reviews in `src/data/reviews.js` and the placeholder privacy/terms text before launch.
 
 ## Build
 

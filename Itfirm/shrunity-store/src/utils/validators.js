@@ -1,3 +1,5 @@
+import { isUploadedImage } from './images';
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const isEmail = (v) => EMAIL_RE.test((v || '').trim());
@@ -12,7 +14,17 @@ export function validatePassword(v) {
   if (!v) return 'Enter a password.';
   if (v.length < 8) return 'Use at least 8 characters.';
   if (!/[A-Za-z]/.test(v) || !/\d/.test(v)) return 'Include at least one letter and one number.';
+  if (new TextEncoder().encode(v).length > 72) return 'Use at most 72 characters.';
   return '';
+}
+
+export function validateNewPassword({ password, confirmPassword }) {
+  const errors = {};
+  const pwError = validatePassword(password);
+  if (pwError) errors.password = pwError;
+  if (!confirmPassword) errors.confirmPassword = 'Re-enter your password.';
+  else if (confirmPassword !== password) errors.confirmPassword = 'Passwords do not match.';
+  return errors;
 }
 
 export function validateSignUp({ fullName, email, password, confirmPassword, terms }) {
@@ -20,10 +32,7 @@ export function validateSignUp({ fullName, email, password, confirmPassword, ter
   if (!fullName?.trim() || fullName.trim().length < 2) errors.fullName = 'Enter your full name.';
   const emailError = validateEmail(email);
   if (emailError) errors.email = emailError;
-  const pwError = validatePassword(password);
-  if (pwError) errors.password = pwError;
-  if (!confirmPassword) errors.confirmPassword = 'Re-enter your password.';
-  else if (confirmPassword !== password) errors.confirmPassword = 'Passwords do not match.';
+  Object.assign(errors, validateNewPassword({ password, confirmPassword }));
   if (!terms) errors.terms = 'Accept the terms to create an account.';
   return errors;
 }
@@ -61,7 +70,9 @@ export function validateProduct(p) {
     else if (!errors.price && Number(p.salePrice) > Number(p.price)) errors.salePrice = "The sale price can't be higher than the price.";
   }
   if (!p.description.trim()) errors.description = 'Enter a description.';
-  if (!/^https?:\/\/\S+$/.test(p.image.trim())) errors.image = 'Enter an image address that starts with https://.';
+  // p.photo: a chosen photo, uploaded when the product is saved
+  if (!p.photo && !p.image.trim()) errors.image = 'Choose a photo.';
+  else if (!p.photo && !isUploadedImage(p.image) && !/^https?:\/\/\S+$/.test(p.image.trim())) errors.image = 'The image address needs to start with https://.';
   if (!p.sizes.length) errors.sizes = 'Choose at least one size.';
   const names = p.colors.map((c) => c.name.trim().toLowerCase());
   if (names.some((n) => !n)) errors.colors = 'Enter a name for every colour.';
