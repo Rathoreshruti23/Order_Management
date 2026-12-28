@@ -3,6 +3,7 @@ package com.shrunity.Itfirm.Controller;
 import com.shrunity.Itfirm.DTO.request.LoginRequest;
 import com.shrunity.Itfirm.DTO.request.RegisterRequest;
 import com.shrunity.Itfirm.DTO.response.AuthResponse;
+import com.shrunity.Itfirm.DTO.response.UserResponse;
 import com.shrunity.Itfirm.Repository.UserRepository;
 import com.shrunity.Itfirm.Service.CustomUserDetailsService;
 import com.shrunity.Itfirm.entity.Role;
@@ -12,12 +13,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
 
 @RestController
     @RequestMapping("/api/auth")
@@ -33,9 +38,10 @@ import org.springframework.web.bind.annotation.RestController;
         @PostMapping("/register")
         public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
             if (userRepository.findByEmail(req.getEmail()).isPresent()) {
-                return ResponseEntity.badRequest().body("Email already in use");
+                return ResponseEntity.badRequest().body(Map.of("error", "Email already in use"));
             }
             User user = new User();
+            user.setFullName(req.getFullName());
             user.setEmail(req.getEmail());
             user.setPassword(passwordEncoder.encode(req.getPassword()));
             user.setRole(Role.ROLE_USER);
@@ -51,6 +57,12 @@ import org.springframework.web.bind.annotation.RestController;
             UserDetails userDetails = userDetailsService.loadUserByUsername(req.getEmail());
             String token = jwtUtil.generateToken(userDetails);
 
-            return ResponseEntity.ok(new AuthResponse(token));
+            User user = userRepository.findByEmail(req.getEmail()).orElseThrow();
+            return ResponseEntity.ok(new AuthResponse(token, UserResponse.from(user)));
+        }
+
+        @GetMapping("/me")
+        public UserResponse me(Authentication authentication) {
+            return UserResponse.from(userRepository.findByEmail(authentication.getName()).orElseThrow());
         }
 }

@@ -1,5 +1,12 @@
 package com.shrunity.Itfirm.entity;
 
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.util.ArrayList;
+import java.util.List;
+
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -26,4 +33,35 @@ public class Product {
     private String mfd;
     @Column(nullable = false)
     private String exp;
+
+    // ---- Storefront details. Null for products that aren't sold in the online store. ----
+
+    private String category;
+
+    private Integer salePrice;
+
+    private Double rating;
+
+    private Integer reviewCount;
+
+    private String image;
+
+    @Column(length = 1000)
+    private String description;
+
+    private Boolean trending;
+
+    private Boolean newArrival;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<String> sizes;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<ProductColor> colors;
+
+    @ElementCollection
+    @CollectionTable(name = "product_tags", joinColumns = @JoinColumn(name = "product_id"))
+    @Column(name = "tag")
+    @BatchSize(size = 100)
+    private List<String> tags = new ArrayList<>();
 }

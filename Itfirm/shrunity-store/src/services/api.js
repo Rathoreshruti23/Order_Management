@@ -31,7 +31,8 @@ api.interceptors.response.use(
 export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
   const data = error?.response?.data;
   if (data?.message) return data.message;
-  if (data?.error && typeof data.error === 'string') return data.error;
+  // Spring's default error body ({ status, path, error: 'Not Found' }) isn't meant for shoppers.
+  if (data?.error && typeof data.error === 'string' && !data.path) return data.error;
   if (!error?.response) {
     return "We couldn't reach the server. Check your connection and that the backend is running.";
   }

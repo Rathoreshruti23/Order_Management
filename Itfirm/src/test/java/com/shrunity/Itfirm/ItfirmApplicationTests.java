@@ -81,7 +81,12 @@ class ItfirmApplicationTests {
 	}
 
 	private void saveProduct() {
-		productRepository.save(new Product(null, "Book", 230, "01/01/2026", "01/01/2030"));
+		Product product = new Product();
+		product.setProductName("Book");
+		product.setPrice(230);
+		product.setMfd("01/01/2026");
+		product.setExp("01/01/2030");
+		productRepository.save(product);
 	}
 
 	@Test

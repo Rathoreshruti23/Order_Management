@@ -1,6 +1,6 @@
 // DEMO ONLY: a rule-based stand-in for the Spring Boot AI recommendation API.
-// It reads occasion / budget / size / category from the message and filters the demo catalogue.
-import { products } from '../data/products';
+// It reads occasion / budget / size / category from the message and filters the catalogue it is given.
+import { products as demoProducts } from '../data/products';
 import { formatINR } from '../utils/format';
 
 const OCCASIONS = {
@@ -64,7 +64,7 @@ function nextQuestion(prefs) {
   return 'Want me to adjust the budget, size or occasion?';
 }
 
-export function mockRecommend({ message, preferences = {} }) {
+export function mockRecommend({ message, preferences = {} }, products = demoProducts) {
   const parsed = parsePreferences(message);
   const prefs = { ...preferences, ...parsed };
   const wantsOutfit = /outfit|wear|look|style me|suggest/i.test(message);

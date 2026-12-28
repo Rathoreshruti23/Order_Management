@@ -40,7 +40,7 @@ A production-style RESTful backend built with **Spring Boot**, featuring JWT sec
 ```bash
 # Clone
 git clone https://github.com/Rathoreshruti23/Order_Management.git
-cd Order_Management
+cd Order_Management/Itfirm
 
 # Run (dev profile)
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
@@ -49,7 +49,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 mvn clean test jacoco:report
 
 # Run the React frontend
-cd frontend
+cd shrunity-store
 npm install
 npm run dev
 ```

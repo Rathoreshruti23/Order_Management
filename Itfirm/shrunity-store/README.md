@@ -10,7 +10,9 @@ cp .env.example .env     # on Windows: copy .env.example .env
 npm run dev              # http://localhost:5173
 ```
 
-With `VITE_USE_MOCK_DATA=true` (the default in dev, even if `.env` is missing) the catalogue, the AI stylist and the newsletter form use built-in demo data, so the storefront works without a backend. **Sign in, sign up, checkout and orders always call the backend** and show a clear error if it is unreachable. Nothing fakes a successful login.
+Start the Spring Boot backend first with the `dev` profile. It allows `http://localhost:5173` and loads demo products into an empty storefront.
+
+With `VITE_USE_MOCK_DATA=true` the catalogue, the AI stylist and the newsletter form use built-in demo data, so the storefront works without a backend. **Sign in, sign up, checkout and orders always call the backend** and show a clear error if it is unreachable. Nothing fakes a successful login.
 
 ## Environment variables
 
@@ -18,7 +20,7 @@ With `VITE_USE_MOCK_DATA=true` (the default in dev, even if `.env` is missing) t
 | --- | --- |
 | `VITE_API_BASE_URL` | Spring Boot base URL, e.g. `http://localhost:8080/api` |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth *Web* client ID (public). Add `http://localhost:5173` under "Authorized JavaScript origins" in Google Cloud Console |
-| `VITE_USE_MOCK_DATA` | `true` = demo products / AI / newsletter, `false` = call the API |
+| `VITE_USE_MOCK_DATA` | `true` = demo products / AI / newsletter, `false` (default) = call the API |
 
 Never put API secrets or AI provider keys in `VITE_*` variables: they are bundled into the browser code.
 
@@ -46,6 +48,8 @@ src/
 - Signed-in carts are saved to the backend as a debounced snapshot (`PUT /cart`). Failures are ignored.
 
 ## Backend contract (change paths in `src/services/*`)
+
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products` and `/products/{id}`. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |

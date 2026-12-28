@@ -1,0 +1,94 @@
+package com.shrunity.Itfirm.Service;
+
+import com.shrunity.Itfirm.DTO.response.StoreProductResponse;
+import com.shrunity.Itfirm.Repository.ProductRepository;
+import com.shrunity.Itfirm.entity.Product;
+import com.shrunity.Itfirm.exception.ProductNotFoundException;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Predicate;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Read-only catalogue for the storefront: only products that have a category. */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class StoreProductService {
+
+    private static final String NEW_ARRIVALS = "new-arrivals";
+
+    private final ProductRepository productRepository;
+
+    public record Filter(String category, String q, String sort, Integer maxPrice,
+                         Boolean trending, Boolean isNew, Integer limit) {
+    }
+
+    public List<StoreProductResponse> list(Filter filter) {
+        Pageable page = filter.limit() == null
+                ? Pageable.unpaged()
+                : PageRequest.of(0, Math.max(1, filter.limit()));
+        return productRepository.findAll(matching(filter), page)
+                .map(StoreProductResponse::from)
+                .getContent();
+    }
+
+    public StoreProductResponse get(Long id) {
+        return productRepository.findByIdAndCategoryIsNotNull(id)
+                .map(StoreProductResponse::from)
+                .orElseThrow(() -> new ProductNotFoundException("We couldn't find that product."));
+    }
+
+    private Specification<Product> matching(Filter f) {
+        return (root, query, cb) -> {
+            Expression<Integer> sellingPrice = cb.coalesce(root.get("salePrice"), root.get("price"));
+            List<Predicate> where = new ArrayList<>();
+            where.add(cb.isNotNull(root.get("category")));
+
+            if (NEW_ARRIVALS.equals(f.category())) {
+                where.add(cb.isTrue(root.get("newArrival")));
+            } else if (hasText(f.category())) {
+                where.add(cb.equal(root.get("category"), f.category()));
+            }
+            if (hasText(f.q())) {
+                String term = f.q().trim().toLowerCase(Locale.ROOT);
+                String pattern = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+                where.add(cb.or(
+                        cb.like(cb.lower(root.get("productName")), pattern, '!'),
+                        cb.like(cb.lower(root.get("category")), pattern, '!'),
+                        cb.like(cb.lower(root.get("description")), pattern, '!'),
+                        cb.isMember(term, root.<List<String>>get("tags"))));
+            }
+            if (f.maxPrice() != null) {
+                where.add(cb.lessThanOrEqualTo(sellingPrice, f.maxPrice()));
+            }
+            if (Boolean.TRUE.equals(f.trending())) {
+                where.add(cb.isTrue(root.get("trending")));
+            }
+            if (Boolean.TRUE.equals(f.isNew())) {
+                where.add(cb.isTrue(root.get("newArrival")));
+            }
+
+            Order byId = cb.asc(root.get("id"));
+            switch (f.sort() == null ? "" : f.sort()) {
+                case "price-asc" -> query.orderBy(cb.asc(sellingPrice), byId);
+                case "price-desc" -> query.orderBy(cb.desc(sellingPrice), byId);
+                case "rating" -> query.orderBy(cb.desc(root.get("rating")), byId);
+                default -> query.orderBy(byId);
+            }
+            return cb.and(where.toArray(Predicate[]::new));
+        };
+    }
+
+    private static boolean hasText(String s) {
+        return s != null && !s.isBlank();
+    }
+}
