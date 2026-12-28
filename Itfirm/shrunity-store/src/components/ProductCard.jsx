@@ -8,6 +8,7 @@ import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { useWishlist } from '../context/WishlistContext';
 import { discountPercent, formatINR } from '../utils/format';
+import { canBuy, firstColor, isSoldOut } from '../utils/stock';
 
 export default function ProductCard({ product }) {
   const { addItem } = useCart();
@@ -15,12 +16,17 @@ export default function ProductCard({ product }) {
   const { has, toggle } = useWishlist();
   const navigate = useNavigate();
   const [size, setSize] = useState('');
-  const [color, setColor] = useState(product.colors?.[0]?.name ?? 'Default');
+  const [color, setColor] = useState(() => firstColor(product));
   const [sizeError, setSizeError] = useState(false);
 
   const discount = discountPercent(product.price, product.salePrice);
+  const soldOut = isSoldOut(product);
   const wished = has(product.id);
 
+  const chooseColor = (name) => {
+    setColor(name);
+    if (size && !canBuy(product, size, name)) setSize('');
+  };
   const ensureSize = () => {
     if (size) return true;
     setSizeError(true);
@@ -45,7 +51,9 @@ export default function ProductCard({ product }) {
             imgClassName="group-hover:scale-105 motion-reduce:group-hover:scale-100"
           />
         </Link>
-        {discount > 0 && (
+        {soldOut ? (
+          <span className="absolute left-3 top-3 rounded-full bg-ink px-2.5 py-1 text-xs font-medium text-white">Sold out</span>
+        ) : discount > 0 && (
           <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium text-blush-600">{discount}% off</span>
         )}
         <button
@@ -75,7 +83,7 @@ export default function ProductCard({ product }) {
             <button
               key={c.name}
               type="button"
-              onClick={() => setColor(c.name)}
+              onClick={() => chooseColor(c.name)}
               aria-label={c.name}
               aria-pressed={color === c.name}
               title={c.name}
@@ -87,7 +95,7 @@ export default function ProductCard({ product }) {
 
         <div role="group" aria-label="Choose a size" className="flex flex-wrap gap-1.5">
           {ALL_SIZES.map((s) => {
-            const available = product.sizes?.includes(s);
+            const available = canBuy(product, s, color);
             return (
               <button
                 key={s}
@@ -107,10 +115,10 @@ export default function ProductCard({ product }) {
         </div>
 
         <div className="mt-auto grid grid-cols-2 gap-2 pt-2">
-          <button type="button" onClick={handleAdd} className="btn btn-primary px-3">
+          <button type="button" onClick={handleAdd} disabled={soldOut} className="btn btn-primary px-3">
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />Add to Cart
           </button>
-          <button type="button" onClick={handleBuyNow} className="btn btn-outline px-3">Buy Now</button>
+          <button type="button" onClick={handleBuyNow} disabled={soldOut} className="btn btn-outline px-3">Buy Now</button>
         </div>
       </div>
     </article>

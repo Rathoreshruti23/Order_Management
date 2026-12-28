@@ -1,0 +1,50 @@
+package com.shrunity.Itfirm.Controller;
+
+import com.shrunity.Itfirm.DTO.request.OrderRequest;
+import com.shrunity.Itfirm.DTO.response.OrderResponse;
+import com.shrunity.Itfirm.Repository.UserRepository;
+import com.shrunity.Itfirm.Service.OrderService;
+import com.shrunity.Itfirm.entity.User;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/** The signed-in user's own orders. */
+@RestController
+@RequestMapping("/api/orders")
+@RequiredArgsConstructor
+public class OrderController {
+
+    private final OrderService orderService;
+    private final UserRepository userRepository;
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrderResponse place(Authentication authentication, @Valid @RequestBody OrderRequest request) {
+        return orderService.place(currentUser(authentication), request);
+    }
+
+    @GetMapping
+    public List<OrderResponse> list(Authentication authentication) {
+        return orderService.list(currentUser(authentication));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public OrderResponse cancel(Authentication authentication, @PathVariable Long id) {
+        return orderService.cancel(currentUser(authentication), id);
+    }
+
+    private User currentUser(Authentication authentication) {
+        return userRepository.findByEmail(authentication.getName()).orElseThrow();
+    }
+}

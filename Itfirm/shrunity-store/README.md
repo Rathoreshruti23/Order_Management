@@ -10,7 +10,9 @@ cp .env.example .env     # on Windows: copy .env.example .env
 npm run dev              # http://localhost:5173
 ```
 
-With `VITE_USE_MOCK_DATA=true` (the default in dev, even if `.env` is missing) the catalogue, the AI stylist and the newsletter form use built-in demo data, so the storefront works without a backend. **Sign in, sign up, checkout and orders always call the backend** and show a clear error if it is unreachable. Nothing fakes a successful login.
+Start the Spring Boot backend first with the `dev` profile. It allows `http://localhost:5173` and loads demo products into an empty storefront.
+
+With `VITE_USE_MOCK_DATA=true` the catalogue, the AI stylist and the newsletter form use built-in demo data, so the storefront works without a backend. **Sign in, sign up, checkout and orders always call the backend** and show a clear error if it is unreachable. Nothing fakes a successful login.
 
 ## Environment variables
 
@@ -18,7 +20,7 @@ With `VITE_USE_MOCK_DATA=true` (the default in dev, even if `.env` is missing) t
 | --- | --- |
 | `VITE_API_BASE_URL` | Spring Boot base URL, e.g. `http://localhost:8080/api` |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth *Web* client ID (public). Add `http://localhost:5173` under "Authorized JavaScript origins" in Google Cloud Console |
-| `VITE_USE_MOCK_DATA` | `true` = demo products / AI / newsletter, `false` = call the API |
+| `VITE_USE_MOCK_DATA` | `true` = demo products / AI / newsletter, `false` (default) = call the API |
 
 Never put API secrets or AI provider keys in `VITE_*` variables: they are bundled into the browser code.
 
@@ -37,32 +39,40 @@ src/
 
 ## Routes
 
-`/` `/products` `/products/:id` `/cart` `/signin` `/signup` are public. `/checkout`, `/profile` and `/orders` are protected. `/about`, `/contact`, `/privacy`, `/terms` are footer pages with placeholder copy.
+`/` `/products` `/products/:id` `/cart` `/signin` `/signup` are public. `/checkout`, `/profile` and `/orders` are protected. `/admin/products` and `/admin/orders` are for admins only: run `UPDATE users SET role = 'ROLE_ADMIN' WHERE email = '...';` in MySQL to make one. `/about`, `/contact`, `/privacy`, `/terms` are footer pages with placeholder copy.
 
 ## Auth and cart flow
 
 - Add to Cart works for guests; the cart lives in `localStorage` (`shrunity.cart.v1`).
 - **Buy Now** adds the item and goes to `/checkout`. **Proceed to Checkout** goes to `/checkout`. If the user is signed out, `ProtectedRoute` redirects to `/signin` and remembers the target; after sign-in or sign-up (email or Google) they return to it, with the cart intact.
-- Signed-in carts are saved to the backend as a debounced snapshot (`PUT /cart`). Failures are ignored.
+- On sign-in the saved cart is loaded and merged with anything added as a guest. Changes are then saved as a debounced snapshot (`PUT /cart`), and signing out empties the cart on that device. Failures are ignored.
+- With `VITE_USE_MOCK_DATA=true`, checkout can't complete: demo products don't exist in the backend.
 
 ## Backend contract (change paths in `src/services/*`)
+
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |
 | `POST /auth/login` | `{ email, password }` | `{ token, user }` |
 | `POST /auth/register` | `{ fullName, email, password }` | `{ token, user }` (omit `token` if email verification is required) |
 | `POST /auth/google` | `{ idToken }` (Google ID token) | `{ token, user }` |
-| `GET /auth/me` | Bearer token | `{ id, fullName, email, avatarUrl? }` |
+| `GET /auth/me` | Bearer token | `{ id, fullName, email, admin, avatarUrl? }` |
 | `POST /auth/forgot-password` | `{ email }` | 2xx |
 | `GET /products` | `category, q, sort, maxPrice, trending, isNew, limit` | `Product[]` or Spring `Page` |
 | `GET /products/{id}` | | `Product` |
-| `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | |
+| `POST /products`, `PUT /products/{id}` (admin) | `Product` without `id`, `rating` and `reviewCount` | `Product` |
+| `DELETE /products/{id}` (admin) | | 2xx |
+| `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp, available` |
 | `POST /orders` | `{ items, shippingAddress, paymentMethod }` | `Order` |
 | `GET /orders` | | `Order[]` or `Page` |
+| `POST /orders/{id}/cancel` | | `Order`, until it ships |
+| `GET /admin/orders` (admin) | `status, page, size` | `{ content, page, totalPages, totalElements }` |
+| `PUT /admin/orders/{id}/status` (admin) | `{ status }` | the updated order |
 | `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |
 | `POST /newsletter/subscribe` | `{ email }` | 2xx |
 
-`Product`: `{ id, name, category, price, salePrice, rating, reviewCount, sizes[], colors[{name,hex}], image, description, tags[], trending, isNew }`.
+`Product`: `{ id, name, category, price, salePrice, rating, reviewCount, sizes[], colors[{name,hex}], image, description, tags[], trending, isNew, stock }`. `stock` is `[{ size, color, quantity }]`, or `null` when it isn't tracked and the product never sells out.
 
 Backend notes:
 - Verify the Google ID token server-side (e.g. `GoogleIdTokenVerifier`) and then issue your own JWT.

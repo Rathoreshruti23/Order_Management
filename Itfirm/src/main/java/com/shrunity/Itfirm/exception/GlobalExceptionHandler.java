@@ -36,6 +36,20 @@ public class GlobalExceptionHandler { //makes this class a global error handler.
 //        These are stored in the errors map.
     }
 
+    @ExceptionHandler({ProductNotFoundException.class, OrderNotFoundException.class})
+    public ResponseEntity<Map<String, String>> handleNotFound(RuntimeException ex) {
+        Map<String, String> error = new HashMap<>();
+        error.put("error", ex.getMessage());
+        return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler({InvalidOrderException.class, InvalidProductException.class})
+    public ResponseEntity<Map<String, String>> handleInvalidRequest(RuntimeException ex) {
+        Map<String, String> error = new HashMap<>();
+        error.put("error", ex.getMessage());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(InvalidPriceException.class)
     public ResponseEntity<Map<String, String>> handleInvalidPrice(InvalidPriceException ex) {
         Map<String, String> error = new HashMap<>();

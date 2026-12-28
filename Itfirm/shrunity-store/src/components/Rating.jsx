@@ -1,6 +1,7 @@
 import { Star } from 'lucide-react';
 
 export default function Rating({ value, count, className = '' }) {
+  if (count === 0) return <p className={`text-sm text-ink-mute ${className}`}>No reviews yet</p>;
   const filled = Math.round(value);
   return (
     <div className={`flex items-center gap-1.5 text-sm ${className}`}>

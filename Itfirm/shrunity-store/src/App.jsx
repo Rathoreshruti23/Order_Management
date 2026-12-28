@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
+import AdminRoute from './components/AdminRoute';
 import Home from './pages/Home';
 import Products from './pages/Products';
 import ProductDetails from './pages/ProductDetails';
@@ -10,6 +11,9 @@ import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
 import Profile from './pages/Profile';
 import Orders from './pages/Orders';
+import AdminOrders from './pages/AdminOrders';
+import AdminProducts from './pages/AdminProducts';
+import AdminProductForm from './pages/AdminProductForm';
 import InfoPage from './pages/InfoPage';
 import NotFound from './pages/NotFound';
 
@@ -26,6 +30,10 @@ export default function App() {
         <Route path="signup" element={<SignUp />} />
         <Route path="profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
+        <Route path="admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
+        <Route path="admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
+        <Route path="admin/products/new" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
+        <Route path="admin/products/:id" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
         <Route path="about" element={<InfoPage page="about" />} />
         <Route path="contact" element={<InfoPage page="contact" />} />
         <Route path="privacy" element={<InfoPage page="privacy" />} />

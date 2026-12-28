@@ -3,6 +3,7 @@ package com.shrunity.Itfirm.Service;
 import com.shrunity.Itfirm.DTO.ProductDTO;
 import com.shrunity.Itfirm.Repository.ProductRepository;
 import com.shrunity.Itfirm.entity.Product;
+import com.shrunity.Itfirm.exception.InvalidPriceException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -69,6 +70,7 @@ class ServiceImplTest {
         System.out.println("First test case for getAll method");
         ProductDTO productDTO = new ProductDTO();
         productDTO.setProductName("New Product");
+        productDTO.setPrice(100);
 
         Product productEntity = new Product();
         productEntity.setProductName(productDTO.getProductName());
@@ -264,5 +266,28 @@ Actual message */
                 exception.getMessage());
         verify(productRepository, never()).save(Mockito.<Product>any()); // let any product can used here
         //Verify that the save() method was NEVER called on productRepository with ANY argument.
+    }
+
+    @Test
+    void create_ShouldNotSave_WhenPriceIsInvalid() {
+        for (int price : new int[]{-5, 0, 100001}) {
+            ProductDTO productDTO = new ProductDTO();
+            productDTO.setProductName("Book");
+            productDTO.setPrice(price);
+
+            assertThrows(InvalidPriceException.class, () -> productService.create(productDTO));
+        }
+        verify(productRepository, never()).save(any(Product.class));
+    }
+
+    @Test
+    void updateById_ShouldNotSave_WhenPriceIsInvalid() {
+        when(productRepository.findById(1L)).thenReturn(Optional.of(new Product()));
+        ProductDTO productDTO = new ProductDTO();
+        productDTO.setProductName("Book");
+        productDTO.setPrice(-5);
+
+        assertThrows(InvalidPriceException.class, () -> productService.updateById(1L, productDTO));
+        verify(productRepository, never()).save(any(Product.class));
     }
 }
