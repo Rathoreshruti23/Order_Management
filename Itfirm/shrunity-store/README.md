@@ -39,7 +39,7 @@ src/
 
 ## Routes
 
-`/` `/products` `/products/:id` `/cart` `/signin` `/signup` are public. `/checkout`, `/profile` and `/orders` are protected. `/about`, `/contact`, `/privacy`, `/terms` are footer pages with placeholder copy.
+`/` `/products` `/products/:id` `/cart` `/signin` `/signup` are public. `/checkout`, `/profile` and `/orders` are protected. `/admin/products` is for admins only: run `UPDATE users SET role = 'ROLE_ADMIN' WHERE email = '...';` in MySQL to make one. `/about`, `/contact`, `/privacy`, `/terms` are footer pages with placeholder copy.
 
 ## Auth and cart flow
 
@@ -50,17 +50,19 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products`, `/products/{id}`, `/cart` and `/orders`. The other calls below are not built yet.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin product calls. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |
 | `POST /auth/login` | `{ email, password }` | `{ token, user }` |
 | `POST /auth/register` | `{ fullName, email, password }` | `{ token, user }` (omit `token` if email verification is required) |
 | `POST /auth/google` | `{ idToken }` (Google ID token) | `{ token, user }` |
-| `GET /auth/me` | Bearer token | `{ id, fullName, email, avatarUrl? }` |
+| `GET /auth/me` | Bearer token | `{ id, fullName, email, admin, avatarUrl? }` |
 | `POST /auth/forgot-password` | `{ email }` | 2xx |
 | `GET /products` | `category, q, sort, maxPrice, trending, isNew, limit` | `Product[]` or Spring `Page` |
 | `GET /products/{id}` | | `Product` |
+| `POST /products`, `PUT /products/{id}` (admin) | `Product` without `id`, `rating` and `reviewCount` | `Product` |
+| `DELETE /products/{id}` (admin) | | 2xx |
 | `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp` |
 | `POST /orders` | `{ items, shippingAddress, paymentMethod }` | `Order` |
 | `GET /orders` | | `Order[]` or `Page` |

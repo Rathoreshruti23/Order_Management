@@ -1,0 +1,23 @@
+import { api } from './api';
+
+// Always the real backend, even with VITE_USE_MOCK_DATA=true. Changes need an admin account.
+//   POST /products, PUT /products/{id}
+//     body: { name, category, price, salePrice?, sizes[], colors[{ name, hex }], image, description, tags[], trending, isNew }
+//   DELETE /products/{id}
+export const adminProductService = {
+  async list() {
+    const { data } = await api.get('/products');
+    return data;
+  },
+  async get(id) {
+    const { data } = await api.get(`/products/${encodeURIComponent(id)}`);
+    return data;
+  },
+  async save(id, product) {
+    const { data } = id ? await api.put(`/products/${encodeURIComponent(id)}`, product) : await api.post('/products', product);
+    return data;
+  },
+  async remove(id) {
+    await api.delete(`/products/${encodeURIComponent(id)}`);
+  },
+};

@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(ItFirmController.class)
 @Import({SecurityConfig.class, JwtUtil.class})
 @ActiveProfiles("test")
-@WithMockUser
+@WithMockUser(roles = "ADMIN")
 public class ItFirmControllerTest {
 
     @Autowired
@@ -257,7 +257,6 @@ public class ItFirmControllerTest {
     // =========================================================
 
     @Test
-    @WithMockUser(roles = "ADMIN")
     public void testDeleteAllProduct() throws Exception {
 
         when(service.deleteAll())

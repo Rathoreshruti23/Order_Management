@@ -42,8 +42,9 @@ public class ItFirmController {
 //        return "Hello, DevTools Test!";
 //    }
 
-    //create : post mapping
+    //create : post mapping (changing products is for admins only)
     @PostMapping("/create")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> createProduct(@Validated @RequestBody ProductDTO productDTO) {
         service.create(productDTO);
         return new ResponseEntity<>("Successfully Added the given product", HttpStatus.CREATED);
@@ -52,6 +53,7 @@ public class ItFirmController {
 
     //update by id
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductDTO> updateProductId(@PathVariable Long id , @RequestBody ProductDTO productDTO){
         ProductDTO productDTO1 = service.updateById(id , productDTO);
         return ResponseEntity.ok(productDTO1);
@@ -59,12 +61,13 @@ public class ItFirmController {
 
     //delete by id
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> deleteProductById(@PathVariable Long id){
         service.deleteById(id);
         return ResponseEntity.noContent().build();
     }
 
-    //delete all product : admins only
+    //delete all product
     @DeleteMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> deleteAllProduct(){

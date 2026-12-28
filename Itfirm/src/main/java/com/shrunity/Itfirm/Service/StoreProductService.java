@@ -1,8 +1,11 @@
 package com.shrunity.Itfirm.Service;
 
+import com.shrunity.Itfirm.DTO.request.StoreProductRequest;
 import com.shrunity.Itfirm.DTO.response.StoreProductResponse;
 import com.shrunity.Itfirm.Repository.ProductRepository;
 import com.shrunity.Itfirm.entity.Product;
+import com.shrunity.Itfirm.entity.ProductColor;
+import com.shrunity.Itfirm.exception.InvalidProductException;
 import com.shrunity.Itfirm.exception.ProductNotFoundException;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Order;
@@ -18,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Read-only catalogue for the storefront: only products that have a category. */
+/** The storefront catalogue: only products that have a category. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -42,9 +45,60 @@ public class StoreProductService {
     }
 
     public StoreProductResponse get(Long id) {
+        return StoreProductResponse.from(find(id));
+    }
+
+    @Transactional
+    public StoreProductResponse create(StoreProductRequest request) {
+        Product product = new Product();
+        // Required by the older product API; they don't apply to clothing
+        product.setMfd("N/A");
+        product.setExp("N/A");
+        apply(request, product);
+        return StoreProductResponse.from(productRepository.save(product));
+    }
+
+    @Transactional
+    public StoreProductResponse update(Long id, StoreProductRequest request) {
+        Product product = find(id);
+        apply(request, product);
+        return StoreProductResponse.from(productRepository.save(product));
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        productRepository.delete(find(id));
+    }
+
+    private Product find(Long id) {
         return productRepository.findByIdAndCategoryIsNotNull(id)
-                .map(StoreProductResponse::from)
                 .orElseThrow(() -> new ProductNotFoundException("We couldn't find that product."));
+    }
+
+    private void apply(StoreProductRequest r, Product p) {
+        if (r.salePrice() != null && r.salePrice() > r.price()) {
+            throw new InvalidProductException("The sale price can't be higher than the price.");
+        }
+        List<ProductColor> colors = r.colors().stream()
+                .map(c -> new ProductColor(c.name().trim(), c.hex())).toList();
+        if (colors.stream().map(c -> c.name().toLowerCase(Locale.ROOT)).distinct().count() < colors.size()) {
+            throw new InvalidProductException("Each colour needs a different name.");
+        }
+        p.setProductName(r.name().trim());
+        p.setCategory(r.category());
+        p.setPrice(r.price());
+        p.setSalePrice(r.salePrice());
+        p.setSizes(r.sizes().stream().distinct().toList());
+        p.setColors(colors);
+        p.setImage(r.image());
+        p.setDescription(r.description().trim());
+        p.setTrending(r.trending());
+        p.setNewArrival(r.isNew());
+        p.getTags().clear();
+        if (r.tags() != null) {
+            // Search compares tags in lower case
+            r.tags().stream().map(t -> t.trim().toLowerCase(Locale.ROOT)).distinct().forEach(p.getTags()::add);
+        }
     }
 
     private Specification<Product> matching(Filter f) {

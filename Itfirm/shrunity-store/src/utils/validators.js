@@ -46,3 +46,22 @@ export function validateAddress(a) {
   if (!/^\d{6}$/.test((a.pincode || '').trim())) errors.pincode = 'Enter a 6-digit PIN code.';
   return errors;
 }
+
+export function validateProduct(p) {
+  const errors = {};
+  const whole = (v) => /^\d+$/.test(v.trim());
+  if (!p.name.trim()) errors.name = 'Enter a product name.';
+  if (!p.category) errors.category = 'Choose a category.';
+  if (!whole(p.price) || Number(p.price) < 1 || Number(p.price) > 100000) errors.price = 'Enter a whole number from 1 to 100000.';
+  if (p.salePrice.trim()) {
+    if (!whole(p.salePrice) || Number(p.salePrice) < 1) errors.salePrice = 'Enter a whole number, or leave it empty.';
+    else if (!errors.price && Number(p.salePrice) > Number(p.price)) errors.salePrice = "The sale price can't be higher than the price.";
+  }
+  if (!p.description.trim()) errors.description = 'Enter a description.';
+  if (!/^https?:\/\/\S+$/.test(p.image.trim())) errors.image = 'Enter an image address that starts with https://.';
+  if (!p.sizes.length) errors.sizes = 'Choose at least one size.';
+  const names = p.colors.map((c) => c.name.trim().toLowerCase());
+  if (names.some((n) => !n)) errors.colors = 'Enter a name for every colour.';
+  else if (new Set(names).size < names.length) errors.colors = 'Each colour needs a different name.';
+  return errors;
+}

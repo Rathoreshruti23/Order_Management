@@ -105,7 +105,7 @@ class ItfirmApplicationTests {
 
 	@Test
 	void testMissingProductIsNotFound() {
-		String token = userToken();
+		String token = adminToken();
 
 		as(token).when().get("/api/product/999")
 				.then().statusCode(404)
@@ -118,7 +118,7 @@ class ItfirmApplicationTests {
 
 	@Test
 	void testInvalidPriceIsNotSaved() {
-		as(userToken()).body(Map.of("productName", "Book", "price", -5, "mfd", "a", "exp", "b"))
+		as(adminToken()).body(Map.of("productName", "Book", "price", -5, "mfd", "a", "exp", "b"))
 				.when().post("/api/product/create")
 				.then().statusCode(400);
 
@@ -126,14 +126,20 @@ class ItfirmApplicationTests {
 	}
 
 	@Test
-	void testOnlyAdminCanDeleteAllProducts() {
+	void testOnlyAdminCanChangeProducts() {
 		saveProduct();
 		String user = userToken();
+		Long id = productRepository.findAll().get(0).getId();
+		Map<String, Object> body = Map.of("productName", "Changed", "price", 1, "mfd", "a", "exp", "b");
 
 		for (String path : List.of("/api/product", "/api/v1/product", "/api/v2/product")) {
 			as(user).when().delete(path).then().statusCode(403);
+			as(user).when().delete(path + "/" + id).then().statusCode(403);
+			as(user).body(body).when().put(path + "/" + id).then().statusCode(403);
+			as(user).body(body).when().post(path + "/create").then().statusCode(403);
 		}
 		assertEquals(1, productRepository.count());
+		assertEquals("Book", productRepository.findAll().get(0).getProductName());
 
 		as(adminToken()).when().delete("/api/product").then().statusCode(200);
 		assertEquals(0, productRepository.count());
