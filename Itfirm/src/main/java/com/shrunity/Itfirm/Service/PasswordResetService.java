@@ -3,13 +3,6 @@ package com.shrunity.Itfirm.Service;
 import com.shrunity.Itfirm.Repository.UserRepository;
 import com.shrunity.Itfirm.entity.User;
 import com.shrunity.Itfirm.exception.InvalidPasswordResetException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -28,7 +21,6 @@ import java.util.HexFormat;
 @Service
 public class PasswordResetService {
 
-    private static final Logger log = LoggerFactory.getLogger(PasswordResetService.class);
     static final Duration LINK_LIFETIME = Duration.ofMinutes(30);
     // Stops someone filling a customer's inbox by asking over and over
     static final Duration MIN_WAIT = Duration.ofMinutes(1);
@@ -37,34 +29,18 @@ public class PasswordResetService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TransactionTemplate transaction;
-    private final JavaMailSender mailSender; // null when no mail server is set
-    private final String from;
-    private final String storefrontUrl;
-    private final boolean logLink;
+    private final Mailer mailer;
 
     public PasswordResetService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                                TransactionTemplate transaction, ObjectProvider<JavaMailSender> mailSender,
-                                @Value("${app.mail.from:}") String from,
-                                @Value("${app.storefront-url:}") String storefrontUrl,
-                                @Value("${app.password-reset.log-link:false}") boolean logLink) {
+                                TransactionTemplate transaction, Mailer mailer) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.transaction = transaction;
-        this.mailSender = mailSender.getIfAvailable();
-        this.from = from.trim();
-        this.storefrontUrl = storefrontUrl.trim().replaceAll("/+$", "");
-        this.logLink = logLink;
-        if (!isAvailable()) {
-            log.warn("Password reset is off: set SPRING_MAIL_HOST, MAIL_FROM and STOREFRONT_URL to turn it on.");
-        }
+        this.mailer = mailer;
     }
 
     public boolean isAvailable() {
-        return !storefrontUrl.isEmpty() && (canSendMail() || logLink);
-    }
-
-    private boolean canSendMail() {
-        return mailSender != null && !from.isEmpty();
+        return mailer.isAvailable();
     }
 
     /**
@@ -83,16 +59,8 @@ public class PasswordResetService {
             return;
         }
         // After the #, so browsers don't send the token to web servers or other sites
-        String link = storefrontUrl + "/reset-password#token=" + token;
-        if (!canSendMail()) {
-            log.info("No mail server is set. Password reset link for {}: {}", recipient, link);
-            return;
-        }
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(from);
-        message.setTo(recipient);
-        message.setSubject("Reset your Shrunity password");
-        message.setText("""
+        String link = mailer.link("/reset-password#token=" + token);
+        mailer.send(recipient, "Reset your Shrunity password", """
                 Hello,
 
                 Someone asked to reset the password of your Shrunity account. To choose a new one, open this link:
@@ -103,11 +71,6 @@ public class PasswordResetService {
 
                 If this wasn't you, ignore this email and your password stays the same.
                 """.formatted(link, LINK_LIFETIME.toMinutes()));
-        try {
-            mailSender.send(message);
-        } catch (MailException e) {
-            log.error("Couldn't send a password reset email", e);
-        }
     }
 
     /** Returns the account's own address, or null if nothing should be sent. */
