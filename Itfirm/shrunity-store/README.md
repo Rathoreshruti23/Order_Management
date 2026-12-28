@@ -39,7 +39,7 @@ src/
 
 ## Routes
 
-`/` `/products` `/products/:id` `/cart` `/signin` `/signup` are public. `/checkout`, `/profile` and `/orders` are protected. `/admin/products` is for admins only: run `UPDATE users SET role = 'ROLE_ADMIN' WHERE email = '...';` in MySQL to make one. `/about`, `/contact`, `/privacy`, `/terms` are footer pages with placeholder copy.
+`/` `/products` `/products/:id` `/cart` `/signin` `/signup` are public. `/checkout`, `/profile` and `/orders` are protected. `/admin/products` and `/admin/orders` are for admins only: run `UPDATE users SET role = 'ROLE_ADMIN' WHERE email = '...';` in MySQL to make one. `/about`, `/contact`, `/privacy`, `/terms` are footer pages with placeholder copy.
 
 ## Auth and cart flow
 
@@ -50,7 +50,7 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin product calls. The other calls below are not built yet.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |
@@ -66,6 +66,9 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/pr
 | `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp` |
 | `POST /orders` | `{ items, shippingAddress, paymentMethod }` | `Order` |
 | `GET /orders` | | `Order[]` or `Page` |
+| `POST /orders/{id}/cancel` | | `Order`, until it ships |
+| `GET /admin/orders` (admin) | `status, page, size` | `{ content, page, totalPages, totalElements }` |
+| `PUT /admin/orders/{id}/status` (admin) | `{ status }` | the updated order |
 | `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |
 | `POST /newsletter/subscribe` | `{ email }` | 2xx |
 

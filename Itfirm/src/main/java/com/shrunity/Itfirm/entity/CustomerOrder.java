@@ -41,7 +41,7 @@ public class CustomerOrder {
     // Plain text, shown to the customer as is. With an enum, Hibernate adds a database rule
     // that would reject any status introduced later.
     @Column(nullable = false, length = 20)
-    private String status = "Placed";
+    private String status = OrderStatus.PLACED;
 
     @Column(nullable = false)
     private String paymentMethod;

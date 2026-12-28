@@ -7,8 +7,11 @@ import com.shrunity.Itfirm.Repository.OrderRepository;
 import com.shrunity.Itfirm.Repository.ProductRepository;
 import com.shrunity.Itfirm.Repository.UserRepository;
 import com.shrunity.Itfirm.entity.Product;
+import com.shrunity.Itfirm.entity.Role;
+import com.shrunity.Itfirm.entity.User;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -191,5 +194,80 @@ class CartAndOrderApiTests {
 		as(shopper).body(badAddress).post("/api/orders").then().statusCode(400);
 
 		assertEquals(0, orderRepository.count());
+	}
+
+	private String admin() {
+		String token = signUp("admin@example.com");
+		User user = userRepository.findByEmail("admin@example.com").orElseThrow();
+		user.setRole(Role.ROLE_ADMIN);
+		userRepository.save(user);
+		return token;
+	}
+
+	private int placeOrder(String token) {
+		return as(token).body(order(line(dress, "M", "Rose", 1))).post("/api/orders").then().statusCode(201).extract().path("id");
+	}
+
+	private ValidatableResponse setStatus(String token, int id, String status) {
+		return as(token).body(Map.of("status", status)).put("/api/admin/orders/" + id + "/status").then();
+	}
+
+	@Test
+	void adminSeesEveryOrderInPagesAndByStatus() {
+		int first = placeOrder(shopper);
+		int second = placeOrder(signUp("other@example.com"));
+		int third = placeOrder(shopper);
+		String admin = admin();
+		setStatus(admin, first, "Shipped").statusCode(200);
+
+		as(admin).get("/api/admin/orders").then().statusCode(200)
+				.body("content.id", contains(third, second, first))
+				.body("content.customerEmail", contains("shopper@example.com", "other@example.com", "shopper@example.com"))
+				.body("content[0].shippingAddress.city", equalTo("Indore"))
+				.body("content[0].nextStatuses", contains("Shipped", "Cancelled"))
+				.body("totalElements", equalTo(3));
+		as(admin).get("/api/admin/orders?size=2&page=1").then()
+				.body("content.id", contains(first)).body("page", equalTo(1)).body("totalPages", equalTo(2));
+		as(admin).get("/api/admin/orders?status=Shipped").then().body("content.id", contains(first));
+	}
+
+	@Test
+	void adminMovesAnOrderForwardOnly() {
+		int id = placeOrder(shopper);
+		String admin = admin();
+
+		setStatus(admin, id, "Delivered").statusCode(400)
+				.body("error", equalTo("An order with status Placed can't be changed to Delivered."));
+		setStatus(admin, id, "Lost").statusCode(400);
+		setStatus(admin, id, "").statusCode(400);
+		setStatus(admin, id, "Shipped").statusCode(200).body("nextStatuses", contains("Delivered", "Cancelled"));
+		as(shopper).get("/api/orders").then().body("[0].status", equalTo("Shipped")).body("[0].cancellable", equalTo(false));
+		setStatus(admin, id, "Delivered").statusCode(200).body("nextStatuses", hasSize(0));
+		setStatus(admin, id, "Placed").statusCode(400);
+		setStatus(admin, 999999, "Shipped").statusCode(404);
+	}
+
+	@Test
+	void onlyAdminsManageOrders() {
+		int id = placeOrder(shopper);
+		as(shopper).get("/api/admin/orders").then().statusCode(403);
+		setStatus(shopper, id, "Shipped").statusCode(403);
+		given().get("/api/admin/orders").then().statusCode(401);
+		as(shopper).get("/api/orders").then().body("[0].status", equalTo("Placed"));
+	}
+
+	@Test
+	void customersCancelTheirOwnOrderUntilItShips() {
+		int cancelled = placeOrder(shopper);
+		int shipped = placeOrder(shopper);
+		String admin = admin();
+		setStatus(admin, shipped, "Shipped").statusCode(200);
+
+		as(signUp("other@example.com")).post("/api/orders/" + cancelled + "/cancel").then().statusCode(404);
+		as(shopper).post("/api/orders/" + cancelled + "/cancel").then().statusCode(200).body("status", equalTo("Cancelled"));
+		as(shopper).post("/api/orders/" + cancelled + "/cancel").then().statusCode(400);
+		as(shopper).post("/api/orders/" + shipped + "/cancel").then().statusCode(400)
+				.body("error", equalTo("This order can't be cancelled any more. Its status is Shipped."));
+		setStatus(admin, cancelled, "Shipped").statusCode(400);
 	}
 }

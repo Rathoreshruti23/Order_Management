@@ -11,6 +11,7 @@ import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
 import Profile from './pages/Profile';
 import Orders from './pages/Orders';
+import AdminOrders from './pages/AdminOrders';
 import AdminProducts from './pages/AdminProducts';
 import AdminProductForm from './pages/AdminProductForm';
 import InfoPage from './pages/InfoPage';
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="signup" element={<SignUp />} />
         <Route path="profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
+        <Route path="admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
         <Route path="admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
         <Route path="admin/products/new" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
         <Route path="admin/products/:id" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
