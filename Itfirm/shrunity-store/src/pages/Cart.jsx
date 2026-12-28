@@ -5,6 +5,15 @@ import { EmptyState, PageLoader } from '../components/StateViews';
 import { FREE_SHIPPING_THRESHOLD } from '../config';
 import { useCart } from '../context/CartContext';
 import { formatINR } from '../utils/format';
+import { LOW_STOCK } from '../utils/stock';
+
+// What to tell the shopper about a line's stock, if anything.
+function stockNote({ available, qty }) {
+  if (available == null) return '';
+  if (available === 0) return 'Sold out. Remove it to check out.';
+  if (available < qty) return `Only ${available} left. Lower the quantity to check out.`;
+  return available <= LOW_STOCK ? `Only ${available} left` : '';
+}
 
 export function OrderSummary({ children }) {
   const { subtotal, savings, shipping, total } = useCart();
@@ -24,7 +33,7 @@ export function OrderSummary({ children }) {
 }
 
 export default function Cart() {
-  const { items, restoring, updateQty, removeItem, maxQty } = useCart();
+  const { items, restoring, updateQty, removeItem, maxFor } = useCart();
   const navigate = useNavigate();
 
   if (items.length === 0 && restoring) return <PageLoader label="Loading your cart…" />;
@@ -52,6 +61,7 @@ export default function Cart() {
                   <div>
                     <Link to={`/products/${line.productId}`} className="font-display text-xl font-semibold hover:text-blush-600">{line.name}</Link>
                     <p className="text-sm text-ink-soft">Size {line.size}, {line.color}</p>
+                    {stockNote(line) && <p className="mt-1 text-sm font-medium text-blush-600">{stockNote(line)}</p>}
                   </div>
                   <p className="font-semibold">{formatINR(line.price * line.qty)}</p>
                 </div>
@@ -59,7 +69,7 @@ export default function Cart() {
                   <div className="flex items-center rounded-full border border-ink/25" role="group" aria-label={`Quantity for ${line.name}`}>
                     <button type="button" onClick={() => updateQty(line.key, line.qty - 1)} disabled={line.qty <= 1} aria-label="Decrease quantity" className="p-2.5 disabled:opacity-40"><Minus className="h-4 w-4" /></button>
                     <span className="w-7 text-center text-sm" aria-live="polite">{line.qty}</span>
-                    <button type="button" onClick={() => updateQty(line.key, line.qty + 1)} disabled={line.qty >= maxQty} aria-label="Increase quantity" className="p-2.5 disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => updateQty(line.key, line.qty + 1)} disabled={line.qty >= maxFor(line)} aria-label="Increase quantity" className="p-2.5 disabled:opacity-40"><Plus className="h-4 w-4" /></button>
                   </div>
                   <button type="button" onClick={() => removeItem(line.key)} className="flex items-center gap-1.5 text-sm text-ink-soft hover:text-red-700"><Trash2 className="h-4 w-4" aria-hidden="true" />Remove<span className="sr-only"> {line.name}</span></button>
                 </div>

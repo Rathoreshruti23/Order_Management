@@ -52,7 +52,25 @@ public record StoreProductRequest(
 
         boolean trending,
 
-        @JsonProperty("isNew") boolean isNew) {
+        @JsonProperty("isNew") boolean isNew,
+
+        // Leave out to keep the stock as it is
+        @Size(max = 100)
+        List<@NotNull @Valid Stock> stock) {
+
+    /**
+     * Pieces of one size and colour. previous is the number the admin was shown; if orders have changed it
+     * since, the update is refused instead of overwriting the change.
+     */
+    public record Stock(
+            @NotBlank String size,
+            @NotBlank String color,
+            @NotNull(message = "Enter the stock.")
+            @Min(value = 0, message = "Stock can't be negative.")
+            @Max(value = 100000, message = "Stock can be at most 100000.")
+            Integer quantity,
+            Integer previous) {
+    }
 
     public record Color(
             @NotBlank(message = "Enter a colour name.") @Size(max = 50) String name,

@@ -2,6 +2,7 @@ package com.shrunity.Itfirm.Service;
 
 import com.shrunity.Itfirm.DTO.request.CartItemRequest;
 import com.shrunity.Itfirm.DTO.response.CartResponse;
+import com.shrunity.Itfirm.DTO.response.StockLevel;
 import com.shrunity.Itfirm.Repository.CartRepository;
 import com.shrunity.Itfirm.Repository.ProductRepository;
 import com.shrunity.Itfirm.entity.Cart;
@@ -23,6 +24,7 @@ public class CartService {
 
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
+    private final StockService stockService;
 
     /** The saved cart at today's prices. Products no longer in the store are left out. */
     @Transactional(readOnly = true)
@@ -32,12 +34,15 @@ public class CartService {
         Map<Long, Product> products = productRepository.findByIdInAndCategoryIsNotNull(ids).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
 
+        Map<Long, List<StockLevel>> stock = stockService.levels(ids);
+
         return new CartResponse(items.stream()
                 .filter(item -> products.containsKey(item.getProductId()))
                 .map(item -> {
                     Product p = products.get(item.getProductId());
                     return new CartResponse.Item(p.getId(), p.getProductName(), p.getImage(),
-                            p.getSellingPrice(), p.getPrice(), item.getSize(), item.getColor(), item.getQuantity());
+                            p.getSellingPrice(), p.getPrice(), item.getSize(), item.getColor(), item.getQuantity(),
+                            StockService.available(stock.get(p.getId()), item.getSize(), item.getColor()));
                 })
                 .toList());
     }

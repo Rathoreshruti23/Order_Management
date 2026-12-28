@@ -74,7 +74,7 @@ export default function AdminOrders() {
   };
 
   const change = async (order, nextStatus) => {
-    if (nextStatus === 'Cancelled' && !window.confirm(`Cancel order #${order.id}? This can't be undone.`)) return;
+    if (nextStatus === 'Cancelled' && !window.confirm(`Cancel order #${order.id}? This can't be undone. ${order.status === 'Shipped' ? "Its items won't go back into stock: add them by editing the products once the parcel returns." : 'Its items go back into stock.'}`)) return;
     setBusyId(order.id);
     try {
       const updated = await adminOrderService.updateStatus(order.id, nextStatus);

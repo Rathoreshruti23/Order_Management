@@ -63,7 +63,7 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/pr
 | `GET /products/{id}` | | `Product` |
 | `POST /products`, `PUT /products/{id}` (admin) | `Product` without `id`, `rating` and `reviewCount` | `Product` |
 | `DELETE /products/{id}` (admin) | | 2xx |
-| `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp` |
+| `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp, available` |
 | `POST /orders` | `{ items, shippingAddress, paymentMethod }` | `Order` |
 | `GET /orders` | | `Order[]` or `Page` |
 | `POST /orders/{id}/cancel` | | `Order`, until it ships |
@@ -72,7 +72,7 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/pr
 | `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |
 | `POST /newsletter/subscribe` | `{ email }` | 2xx |
 
-`Product`: `{ id, name, category, price, salePrice, rating, reviewCount, sizes[], colors[{name,hex}], image, description, tags[], trending, isNew }`.
+`Product`: `{ id, name, category, price, salePrice, rating, reviewCount, sizes[], colors[{name,hex}], image, description, tags[], trending, isNew, stock }`. `stock` is `[{ size, color, quantity }]`, or `null` when it isn't tracked and the product never sells out.
 
 Backend notes:
 - Verify the Google ID token server-side (e.g. `GoogleIdTokenVerifier`) and then issue your own JWT.

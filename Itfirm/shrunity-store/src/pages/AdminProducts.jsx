@@ -8,6 +8,15 @@ import { categories } from '../data/categories';
 import { adminProductService } from '../services/adminProductService';
 import { getErrorMessage } from '../services/api';
 import { formatINR } from '../utils/format';
+import { totalStock } from '../utils/stock';
+
+function StockNote({ product }) {
+  const total = totalStock(product);
+  if (total == null) return <span className="font-medium text-blush-600">Stock not set, so it never sells out</span>;
+  if (total === 0) return <span className="font-medium text-blush-600">Sold out</span>;
+  const gone = product.stock.filter((s) => s.quantity === 0).length;
+  return <span className="text-ink-soft">{total} in stock{gone > 0 && `, ${gone} of ${product.stock.length} options sold out`}</span>;
+}
 
 const categoryName = (slug) => categories.find((c) => c.slug === slug)?.name || slug;
 
@@ -63,6 +72,7 @@ export default function AdminProducts() {
                 <div className="min-w-0 flex-1 basis-40">
                   <Link to={`/products/${p.id}`} className="font-medium hover:text-blush-600">{p.name}</Link>
                   <p className="text-sm text-ink-soft">{[categoryName(p.category), p.trending && 'Trending', p.isNew && 'New arrival'].filter(Boolean).join(', ')}</p>
+                  <p className="text-sm"><StockNote product={p} /></p>
                 </div>
                 <p className="text-sm font-medium">
                   {formatINR(p.salePrice)}

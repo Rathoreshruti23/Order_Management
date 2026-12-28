@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE, USE_MOCK_DATA } from '../config';
 import { cartService, lineKey, toPayload } from '../services/cartService';
+import { stockFor } from '../utils/stock';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 
@@ -10,6 +11,9 @@ const STORAGE_KEY = 'shrunity.cart.v1';
 const SYNC_KEY = 'shrunity.cart.sync';
 const MAX_QTY = 10;
 const CartContext = createContext(null);
+
+// line.available: pieces in stock when last checked; missing or null when not tracked.
+const maxFor = (line) => Math.max(1, Math.min(MAX_QTY, line.available ?? MAX_QTY));
 
 function load() {
   try {
@@ -55,16 +59,24 @@ function reducer(state, action) {
     case 'add': {
       const exists = state.some((l) => l.key === action.line.key);
       if (exists) {
-        return state.map((l) => (l.key === action.line.key ? { ...l, qty: Math.min(MAX_QTY, l.qty + action.line.qty) } : l));
+        return state.map((l) => (l.key === action.line.key ? { ...l, ...action.line, qty: Math.min(maxFor(action.line), l.qty + action.line.qty) } : l));
       }
       return [...state, action.line];
     }
     case 'remove':
       return state.filter((l) => l.key !== action.key);
     case 'qty':
-      return state.map((l) => (l.key === action.key ? { ...l, qty: Math.max(1, Math.min(MAX_QTY, action.qty)) } : l));
+      return state.map((l) => (l.key === action.key ? { ...l, qty: Math.max(1, Math.min(maxFor(l), action.qty)) } : l));
     case 'restore':
       return action.merge ? mergeCarts(action.saved, state) : action.saved;
+    case 'refresh': {
+      // Today's price and stock for each line. The server leaves out products that are gone from the store.
+      const current = new Map(action.saved.map((l) => [l.key, l]));
+      return state.map((l) => {
+        if (!action.sent.has(l.key)) return l; // added while the request was under way
+        return current.has(l.key) ? { ...current.get(l.key), qty: l.qty } : { ...l, available: 0 };
+      });
+    }
     case 'clear':
       return [];
     default:
@@ -140,9 +152,11 @@ export function CartProvider({ children }) {
     const timer = setTimeout(() => {
       cartService
         .save(items)
-        .then(() => {
+        .then((saved) => {
           lastSaved.current = payload;
-          if (!cancelled) sync.set({ userId });
+          if (cancelled) return;
+          sync.set({ userId });
+          dispatch({ type: 'refresh', saved, sent: new Set(items.map((l) => l.key)) });
         })
         .catch((err) => console.debug('Cart sync skipped:', err.message));
     }, 800);
@@ -151,6 +165,17 @@ export function CartProvider({ children }) {
       clearTimeout(timer);
     };
   }, [items, canSave, userId]);
+
+  // Fetches current prices and stock, for when an order is refused because they changed.
+  const refresh = useCallback(async () => {
+    if (!canSave) return;
+    try {
+      const saved = await cartService.save(items);
+      dispatch({ type: 'refresh', saved, sent: new Set(items.map((l) => l.key)) });
+    } catch (err) {
+      console.debug('Cart not refreshed:', err.message);
+    }
+  }, [items, canSave]);
 
   // Every change made by the shopper goes through here.
   const change = useCallback((action) => {
@@ -161,10 +186,17 @@ export function CartProvider({ children }) {
 
   const addItem = useCallback(
     (product, { size, color, qty = 1, silent = false }) => {
+      const key = lineKey(product.id, size, color);
+      const available = stockFor(product, size, color);
+      const inCart = items.find((l) => l.key === key)?.qty ?? 0;
+      if (inCart >= maxFor({ available })) {
+        if (!silent) push(`You already have the most you can order of ${product.name} in this size and colour.`, 'error');
+        return;
+      }
       change({
         type: 'add',
         line: {
-          key: lineKey(product.id, size, color),
+          key,
           productId: product.id,
           name: product.name,
           image: product.image,
@@ -173,11 +205,12 @@ export function CartProvider({ children }) {
           size,
           color,
           qty,
+          available,
         },
       });
       if (!silent) push(`${product.name} added to your cart.`);
     },
-    [push, change],
+    [items, push, change],
   );
 
   const removeItem = useCallback((key) => change({ type: 'remove', key }), [change]);
@@ -194,8 +227,8 @@ export function CartProvider({ children }) {
 
   const restoring = userId != null && restored.userId !== userId;
   const value = useMemo(
-    () => ({ items, restoring, ...totals, addItem, removeItem, updateQty, clear, maxQty: MAX_QTY }),
-    [items, restoring, totals, addItem, removeItem, updateQty, clear],
+    () => ({ items, restoring, ...totals, addItem, removeItem, updateQty, clear, refresh, maxQty: MAX_QTY, maxFor }),
+    [items, restoring, totals, addItem, removeItem, updateQty, clear, refresh],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

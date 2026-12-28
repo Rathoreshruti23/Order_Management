@@ -47,6 +47,9 @@ export function validateAddress(a) {
   return errors;
 }
 
+export const isStockNumber = (v) => /^\d{1,6}$/.test(v.trim()) && Number(v) <= 100000;
+
+// stockValues: the text typed for each size and colour. stockRequired: false lets an untracked product stay untracked.
 export function validateProduct(p) {
   const errors = {};
   const whole = (v) => /^\d+$/.test(v.trim());
@@ -63,5 +66,8 @@ export function validateProduct(p) {
   const names = p.colors.map((c) => c.name.trim().toLowerCase());
   if (names.some((n) => !n)) errors.colors = 'Enter a name for every colour.';
   else if (new Set(names).size < names.length) errors.colors = 'Each colour needs a different name.';
+  if ((p.stockRequired || p.stockValues.some(Boolean)) && !p.stockValues.every(isStockNumber)) {
+    errors.stock = 'Enter a whole number in every box, up to 100000. Use 0 if you have none.';
+  }
   return errors;
 }

@@ -9,25 +9,44 @@ import { categories } from '../data/categories';
 import { ALL_SIZES } from '../data/products';
 import { adminProductService } from '../services/adminProductService';
 import { getErrorMessage } from '../services/api';
-import { validateProduct } from '../utils/validators';
+import { isStockNumber, validateProduct } from '../utils/validators';
 
 // "New Arrivals" is a tick box, not a category of its own.
 const CATEGORIES = categories.filter((c) => c.slug !== 'new-arrivals');
-const BLANK = {
-  name: '', category: '', price: '', salePrice: '', sizes: [], colors: [{ name: '', hex: '#E4829A' }],
-  image: '', description: '', tags: '', trending: false, isNew: true,
-};
-
-const toForm = (p) => ({
-  ...p,
-  price: String(p.price),
-  salePrice: p.salePrice < p.price ? String(p.salePrice) : '',
-  image: p.image || '',
-  description: p.description || '',
-  tags: p.tags.join(', '),
+let nextColorId = 1;
+// Colours get their own id so their stock follows them when they're renamed.
+const newColor = (name = '', hex = '#2A2226') => ({ id: nextColorId++, name, hex });
+const cell = (size, colorId) => `${size}|${colorId}`;
+const blankForm = () => ({
+  name: '', category: '', price: '', salePrice: '', sizes: [], colors: [newColor('', '#E4829A')],
+  image: '', description: '', tags: '', trending: false, isNew: true, stock: {}, tracked: false,
 });
 
-const toProduct = (f) => ({
+const toForm = (p) => {
+  const colors = p.colors.map((c) => newColor(c.name, c.hex));
+  const stock = {};
+  p.stock?.forEach((s) => {
+    const color = colors.find((c) => c.name === s.color);
+    if (color) stock[cell(s.size, color.id)] = String(s.quantity);
+  });
+  return {
+    ...p,
+    colors,
+    stock,
+    tracked: Boolean(p.stock),
+    price: String(p.price),
+    salePrice: p.salePrice < p.price ? String(p.salePrice) : '',
+    image: p.image || '',
+    description: p.description || '',
+    tags: p.tags.join(', '),
+  };
+};
+
+// The size and colour combinations on offer, with the stock typed for each.
+const stockCells = (f) => ALL_SIZES.filter((s) => f.sizes.includes(s))
+  .flatMap((size) => f.colors.map((c) => ({ key: cell(size, c.id), size, color: c, value: (f.stock[cell(size, c.id)] ?? '').trim() })));
+
+const toProduct = (f, initial) => ({
   name: f.name.trim(),
   category: f.category,
   price: Number(f.price),
@@ -39,6 +58,13 @@ const toProduct = (f) => ({
   tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean),
   trending: f.trending,
   isNew: f.isNew,
+  // All left empty: the product stays untracked
+  stock: stockCells(f).every((c) => !c.value) ? null : stockCells(f).map((c) => ({
+    size: c.size,
+    color: c.color.name.trim(),
+    quantity: Number(c.value),
+    previous: initial.stock[c.key] ? Number(initial.stock[c.key]) : null,
+  })),
 });
 
 function ProductForm({ id, initial }) {
@@ -55,9 +81,12 @@ function ProductForm({ id, initial }) {
   const setColor = (index, change) => set('colors', form.colors.map((c, i) => (i === index ? { ...c, ...change } : c)));
   const toggleSize = (s) => set('sizes', form.sizes.includes(s) ? form.sizes.filter((x) => x !== s) : [...form.sizes, s]);
 
+  const cells = stockCells(form);
+  const sizes = ALL_SIZES.filter((s) => form.sizes.includes(s));
+
   const submit = async (e) => {
     e.preventDefault();
-    const found = validateProduct(form);
+    const found = validateProduct({ ...form, stockValues: cells.map((c) => c.value), stockRequired: !id || form.tracked });
     setErrors(found);
     setSubmitError('');
     if (Object.keys(found).length) {
@@ -66,7 +95,7 @@ function ProductForm({ id, initial }) {
     }
     setSaving(true);
     try {
-      const saved = await adminProductService.save(id, toProduct(form));
+      const saved = await adminProductService.save(id, toProduct(form, initial));
       push(`${saved.name} ${id ? 'updated' : 'added to the store'}.`);
       navigate('/admin/products');
     } catch (err) {
@@ -121,7 +150,7 @@ function ProductForm({ id, initial }) {
         <legend className="mb-2 text-sm font-medium">Colours</legend>
         <ul className="space-y-3">
           {form.colors.map((c, i) => (
-            <li key={i} className="flex items-center gap-3">
+            <li key={c.id} className="flex items-center gap-3">
               <input type="color" value={c.hex} onChange={(e) => setColor(i, { hex: e.target.value })} aria-label={`Colour ${i + 1} shade`} className="h-11 w-14 shrink-0 cursor-pointer rounded-lg border border-ink/20 bg-white p-1" />
               <input type="text" value={c.name} maxLength={50} onChange={(e) => setColor(i, { name: e.target.value })} aria-label={`Colour ${i + 1} name`} placeholder="Name, like Rose" className={`field max-w-xs ${errors.colors && !c.name.trim() ? 'field-error' : ''}`} />
               {form.colors.length > 1 && (
@@ -132,8 +161,46 @@ function ProductForm({ id, initial }) {
         </ul>
         {errorText('colors')}
         {form.colors.length < 20 && (
-          <button type="button" onClick={() => set('colors', [...form.colors, { name: '', hex: '#2A2226' }])} className="btn btn-soft mt-3"><Plus className="h-4 w-4" aria-hidden="true" />Add colour</button>
+          <button type="button" onClick={() => set('colors', [...form.colors, newColor()])} className="btn btn-soft mt-3"><Plus className="h-4 w-4" aria-hidden="true" />Add colour</button>
         )}
+      </fieldset>
+
+      <fieldset>
+        <legend className="text-sm font-medium">Stock</legend>
+        <p className="mb-3 mt-1 text-sm text-ink-mute">
+          {form.tracked || !id ? 'How many you have of each size and colour. Orders lower these numbers for you.' : "Stock isn't tracked for this product, so it never sells out. Fill in every box to start tracking it."}
+        </p>
+        {sizes.length === 0 ? (
+          <p className="text-sm text-ink-soft">Choose sizes first.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="text-sm">
+              <thead>
+                <tr>
+                  <th scope="col" className="pr-4 text-left font-medium">Size</th>
+                  {form.colors.map((c, i) => <th key={c.id} scope="col" className="max-w-[8rem] truncate px-2 pb-2 text-left font-medium">{c.name.trim() || `Colour ${i + 1}`}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {sizes.map((s) => (
+                  <tr key={s}>
+                    <th scope="row" className="pr-4 text-left font-medium">{s}</th>
+                    {form.colors.map((c, i) => {
+                      const key = cell(s, c.id);
+                      const value = form.stock[key] ?? '';
+                      return (
+                        <td key={c.id} className="px-2 py-1.5">
+                          <input type="text" inputMode="numeric" value={value} onChange={(e) => set('stock', { ...form.stock, [key]: e.target.value })} aria-label={`Stock for size ${s}, ${c.name.trim() || `colour ${i + 1}`}`} className={`field w-24 py-2 ${errors.stock && !isStockNumber(value) ? 'field-error' : ''}`} />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {errorText('stock')}
       </fieldset>
 
       <Field label="Tags" hint="Separate with commas. Search and Luna use them: party, office, casual, wedding, vacation." {...bind('tags')} />
@@ -157,7 +224,7 @@ export default function AdminProductForm() {
 
   const load = useCallback(() => {
     if (!id) {
-      setState({ form: BLANK, error: '' });
+      setState({ form: blankForm(), error: '' });
       return undefined;
     }
     let cancelled = false;

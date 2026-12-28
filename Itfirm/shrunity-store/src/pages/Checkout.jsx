@@ -12,7 +12,7 @@ import { validateAddress } from '../utils/validators';
 
 export default function Checkout() {
   const { user } = useAuth();
-  const { items, restoring, clear } = useCart();
+  const { items, restoring, clear, refresh } = useCart();
   const { push } = useToast();
   const navigate = useNavigate();
   const [form, setForm] = useState({ fullName: user?.fullName || user?.name || '', phone: '', line1: '', city: '', state: '', pincode: '' });
@@ -53,6 +53,7 @@ export default function Checkout() {
       navigate('/orders');
     } catch (err) {
       setSubmitError(getErrorMessage(err, "We couldn't place your order. Please try again."));
+      if (err.response?.status === 400) refresh();
     } finally {
       setSubmitting(false);
     }
@@ -80,7 +81,7 @@ export default function Checkout() {
               <input type="radio" checked readOnly className="accent-blush-600" />Cash on delivery
             </label>
           </div>
-          {submitError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900" role="alert">{submitError}</p>}
+          {submitError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900" role="alert">{submitError} <Link to="/cart" className="font-medium underline underline-offset-4">Review your cart</Link></p>}
         </form>
         <OrderSummary>
           <button type="submit" form="checkout-form" disabled={submitting} className="btn btn-primary mt-6 w-full py-3">{submitting ? 'Placing order…' : 'Place order'}</button>

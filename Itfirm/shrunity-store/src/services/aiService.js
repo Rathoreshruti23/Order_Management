@@ -1,13 +1,14 @@
 import { api } from './api';
 import { USE_MOCK_DATA } from '../config';
 import { wait } from '../utils/format';
+import { isSoldOut } from '../utils/stock';
 import { mockRecommend } from './mockStylist';
 import { productService } from './productService';
 
 // Demo stylist, picking from the real catalogue when it is reachable so the suggested products can be opened and bought.
 async function demoRecommend(payload) {
   const catalogue = await productService.list().catch(() => undefined);
-  return mockRecommend(payload, catalogue);
+  return mockRecommend(payload, catalogue?.filter((p) => !isSoldOut(p)));
 }
 
 // POST /ai/recommendations

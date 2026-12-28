@@ -35,10 +35,12 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
     private final CartService cartService;
+    private final StockService stockService;
 
     /** Places the order at our own prices and empties the user's saved cart. */
     public OrderResponse place(User user, OrderRequest request) {
         List<OrderItem> items = request.items().stream().map(this::toOrderItem).toList();
+        stockService.take(items);
         int subtotal = items.stream().mapToInt(i -> i.getPrice() * i.getQuantity()).sum();
         int shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
 
@@ -71,6 +73,7 @@ public class OrderService {
                     + order.getStatus() + ".");
         }
         order.setStatus(OrderStatus.CANCELLED);
+        stockService.putBack(order.getItems());
         return OrderResponse.from(order);
     }
 
@@ -90,6 +93,10 @@ public class OrderService {
         if (!OrderStatus.next(order.getStatus()).contains(status)) {
             throw new InvalidOrderException("An order with status " + order.getStatus()
                     + " can't be changed to " + status + ".");
+        }
+        // A shipped parcel isn't back yet, so its pieces are added by hand once they return
+        if (OrderStatus.CANCELLED.equals(status) && OrderStatus.PLACED.equals(order.getStatus())) {
+            stockService.putBack(order.getItems());
         }
         order.setStatus(status);
         return AdminOrderResponse.from(order);
@@ -115,6 +122,6 @@ public class OrderService {
             throw new InvalidOrderException(p.getProductName() + " isn't available in " + line.color() + ".");
         }
         return new OrderItem(p.getId(), p.getProductName(), p.getImage(),
-                line.size(), line.color(), line.quantity(), p.getSellingPrice());
+                line.size(), line.color(), line.quantity(), p.getSellingPrice(), null);
     }
 }

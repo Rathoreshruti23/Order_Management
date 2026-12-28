@@ -2,7 +2,8 @@ import { api } from './api';
 
 // Always the real backend, even with VITE_USE_MOCK_DATA=true. Changes need an admin account.
 //   POST /products, PUT /products/{id}
-//     body: { name, category, price, salePrice?, sizes[], colors[{ name, hex }], image, description, tags[], trending, isNew }
+//     body: { name, category, price, salePrice?, sizes[], colors[{ name, hex }], image, description, tags[], trending, isNew,
+//             stock?: [{ size, color, quantity, previous }] }  previous = the number the admin was shown
 //   DELETE /products/{id}
 export const adminProductService = {
   async list() {

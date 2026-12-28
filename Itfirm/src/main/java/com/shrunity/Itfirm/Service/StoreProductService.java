@@ -1,6 +1,7 @@
 package com.shrunity.Itfirm.Service;
 
 import com.shrunity.Itfirm.DTO.request.StoreProductRequest;
+import com.shrunity.Itfirm.DTO.response.StockLevel;
 import com.shrunity.Itfirm.DTO.response.StoreProductResponse;
 import com.shrunity.Itfirm.Repository.ProductRepository;
 import com.shrunity.Itfirm.entity.Product;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** The storefront catalogue: only products that have a category. */
 @Service
@@ -30,6 +32,7 @@ public class StoreProductService {
     private static final String NEW_ARRIVALS = "new-arrivals";
 
     private final ProductRepository productRepository;
+    private final StockService stockService;
 
     public record Filter(String category, String q, String sort, Integer maxPrice,
                          Boolean trending, Boolean isNew, Integer limit) {
@@ -39,13 +42,13 @@ public class StoreProductService {
         Pageable page = filter.limit() == null
                 ? Pageable.unpaged()
                 : PageRequest.of(0, Math.max(1, filter.limit()));
-        return productRepository.findAll(matching(filter), page)
-                .map(StoreProductResponse::from)
-                .getContent();
+        List<Product> products = productRepository.findAll(matching(filter), page).getContent();
+        Map<Long, List<StockLevel>> stock = stockService.levels(products.stream().map(Product::getId).toList());
+        return products.stream().map(p -> StoreProductResponse.from(p, stock.get(p.getId()))).toList();
     }
 
     public StoreProductResponse get(Long id) {
-        return StoreProductResponse.from(find(id));
+        return withStock(find(id));
     }
 
     @Transactional
@@ -55,14 +58,14 @@ public class StoreProductService {
         product.setMfd("N/A");
         product.setExp("N/A");
         apply(request, product);
-        return StoreProductResponse.from(productRepository.save(product));
+        return saveWithStock(product, request);
     }
 
     @Transactional
     public StoreProductResponse update(Long id, StoreProductRequest request) {
-        Product product = find(id);
+        Product product = productRepository.findStoreProductForUpdate(id).orElseThrow(StoreProductService::notFound);
         apply(request, product);
-        return StoreProductResponse.from(productRepository.save(product));
+        return saveWithStock(product, request);
     }
 
     @Transactional
@@ -72,7 +75,21 @@ public class StoreProductService {
 
     private Product find(Long id) {
         return productRepository.findByIdAndCategoryIsNotNull(id)
-                .orElseThrow(() -> new ProductNotFoundException("We couldn't find that product."));
+                .orElseThrow(StoreProductService::notFound);
+    }
+
+    private static ProductNotFoundException notFound() {
+        return new ProductNotFoundException("We couldn't find that product.");
+    }
+
+    private StoreProductResponse saveWithStock(Product product, StoreProductRequest request) {
+        Product saved = productRepository.save(product);
+        stockService.update(saved, request.stock());
+        return withStock(saved);
+    }
+
+    private StoreProductResponse withStock(Product p) {
+        return StoreProductResponse.from(p, stockService.levels(List.of(p.getId())).get(p.getId()));
     }
 
     private void apply(StoreProductRequest r, Product p) {

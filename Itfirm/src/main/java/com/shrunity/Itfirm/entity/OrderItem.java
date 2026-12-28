@@ -1,5 +1,6 @@
 package com.shrunity.Itfirm.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import lombok.AllArgsConstructor;
@@ -32,4 +33,8 @@ public class OrderItem {
 
     @Column(nullable = false)
     private int price; // for one piece
+
+    /** Whether these pieces were taken out of stock. Null or false for products that weren't tracked. */
+    @JsonIgnore
+    private Boolean stockTaken;
 }

@@ -21,9 +21,10 @@ public record StoreProductResponse(
         String description,
         List<String> tags,
         boolean trending,
-        @JsonProperty("isNew") boolean isNew) {
+        @JsonProperty("isNew") boolean isNew,
+        List<StockLevel> stock) { // null when stock isn't tracked
 
-    public static StoreProductResponse from(Product p) {
+    public static StoreProductResponse from(Product p, List<StockLevel> stock) {
         return new StoreProductResponse(
                 p.getId(),
                 p.getProductName(),
@@ -38,6 +39,7 @@ public record StoreProductResponse(
                 p.getDescription(),
                 List.copyOf(p.getTags()),
                 Boolean.TRUE.equals(p.getTrending()),
-                Boolean.TRUE.equals(p.getNewArrival()));
+                Boolean.TRUE.equals(p.getNewArrival()),
+                stock);
     }
 }
