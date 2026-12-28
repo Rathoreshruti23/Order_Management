@@ -2,16 +2,22 @@ package com.shrunity.Itfirm.Controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shrunity.Itfirm.DTO.ProductDTO;
+import com.shrunity.Itfirm.Service.CustomUserDetailsService;
 import com.shrunity.Itfirm.Service.ProductService;
+import com.shrunity.Itfirm.config.SecurityConfig;
 import com.shrunity.Itfirm.exception.InvalidPriceException;
+import com.shrunity.Itfirm.util.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -26,6 +32,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ItFirmController.class)
+@Import({SecurityConfig.class, JwtUtil.class})
+@ActiveProfiles("test")
+@WithMockUser
 public class ItFirmControllerTest {
 
     @Autowired
@@ -33,6 +42,9 @@ public class ItFirmControllerTest {
 
     @MockitoBean
     private ProductService service;
+
+    @MockitoBean
+    private CustomUserDetailsService userDetailsService;
 
     @Autowired
     private ObjectMapper mapper;
