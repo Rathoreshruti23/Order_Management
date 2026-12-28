@@ -76,6 +76,7 @@ function ProductForm({ id, initial }) {
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
   const [photo, setPhoto] = useState(null); // chosen but not uploaded yet
+  const [openingPhoto, setOpeningPhoto] = useState(false); // saving now would leave the new photo out
 
   const set = (name, value) => setForm((f) => ({ ...f, [name]: value }));
   const bind = (name) => ({ name, value: form[name], error: errors[name], onChange: (e) => set(name, e.target.value) });
@@ -150,7 +151,7 @@ function ProductForm({ id, initial }) {
         <textarea id={`${fieldId}-description`} name="description" rows={4} maxLength={1000} value={form.description} onChange={(e) => set('description', e.target.value)} className={`field ${errors.description ? 'field-error' : ''}`} {...describe('description')} />
         {errorText('description')}
       </div>
-      <PhotoPicker image={form.image} photo={photo} error={errors.image} onPhoto={(chosen) => changePhoto(form.image, chosen)} onImage={(image) => changePhoto(image, null)} />
+      <PhotoPicker image={form.image} photo={photo} error={errors.image} onPhoto={(chosen) => changePhoto(form.image, chosen)} onImage={(image) => changePhoto(image, null)} onBusy={setOpeningPhoto} />
 
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Sizes</legend>
@@ -227,7 +228,7 @@ function ProductForm({ id, initial }) {
 
       {submitError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900" role="alert">{submitError}</p>}
       <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={saving} className="btn btn-primary px-8 py-3">{saving ? 'Saving…' : id ? 'Save changes' : 'Add product'}</button>
+        <button type="submit" disabled={saving || openingPhoto} className="btn btn-primary px-8 py-3">{saving ? 'Saving…' : id ? 'Save changes' : 'Add product'}</button>
         <Link to="/admin/products" className="btn btn-outline px-8 py-3">Cancel</Link>
       </div>
     </form>

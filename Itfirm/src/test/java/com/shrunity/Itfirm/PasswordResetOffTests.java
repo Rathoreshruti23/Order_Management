@@ -11,8 +11,8 @@ import java.util.Map;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 
-/** Without a mail server, as in prod before one is set up. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+/** Without a mail server, as in prod before one is set up. An empty setting counts as none. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "spring.mail.host=")
 @ActiveProfiles("test")
 class PasswordResetOffTests {
 

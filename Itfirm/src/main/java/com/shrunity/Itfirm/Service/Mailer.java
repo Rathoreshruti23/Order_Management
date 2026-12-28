@@ -7,7 +7,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 /** Sends plain text emails. Without a mail server they are printed in the console in dev, and dropped elsewhere. */
 @Component
@@ -24,7 +26,9 @@ public class Mailer {
                   @Value("${app.mail.from:}") String from,
                   @Value("${app.storefront-url:}") String storefrontUrl,
                   @Value("${app.mail.log-instead:false}") boolean logInstead) {
-        this.mailSender = mailSender.getIfAvailable();
+        JavaMailSender sender = mailSender.getIfAvailable();
+        // An empty SPRING_MAIL_HOST counts as not set
+        this.mailSender = sender instanceof JavaMailSenderImpl impl && !StringUtils.hasText(impl.getHost()) ? null : sender;
         this.from = from.trim();
         this.storefrontUrl = storefrontUrl.trim().replaceAll("/+$", "");
         this.logInstead = logInstead;
