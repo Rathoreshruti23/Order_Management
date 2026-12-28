@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Plus, X } from 'lucide-react';
 import Field from '../components/Field';
-import SafeImage from '../components/SafeImage';
+import PhotoPicker from '../components/PhotoPicker';
 import { ErrorState, PageLoader } from '../components/StateViews';
 import { useToast } from '../context/ToastContext';
 import { categories } from '../data/categories';
@@ -75,10 +75,16 @@ function ProductForm({ id, initial }) {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [photo, setPhoto] = useState(null); // chosen but not uploaded yet
 
   const set = (name, value) => setForm((f) => ({ ...f, [name]: value }));
   const bind = (name) => ({ name, value: form[name], error: errors[name], onChange: (e) => set(name, e.target.value) });
   const setColor = (index, change) => set('colors', form.colors.map((c, i) => (i === index ? { ...c, ...change } : c)));
+  const changePhoto = (image, chosen) => {
+    set('image', image);
+    setPhoto(chosen);
+    setErrors((found) => ({ ...found, image: '' }));
+  };
   const toggleSize = (s) => set('sizes', form.sizes.includes(s) ? form.sizes.filter((x) => x !== s) : [...form.sizes, s]);
 
   const cells = stockCells(form);
@@ -86,7 +92,7 @@ function ProductForm({ id, initial }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    const found = validateProduct({ ...form, stockValues: cells.map((c) => c.value), stockRequired: !id || form.tracked });
+    const found = validateProduct({ ...form, photo, stockValues: cells.map((c) => c.value), stockRequired: !id || form.tracked });
     setErrors(found);
     setSubmitError('');
     if (Object.keys(found).length) {
@@ -94,8 +100,21 @@ function ProductForm({ id, initial }) {
       return;
     }
     setSaving(true);
+    let image = form.image;
+    if (photo) {
+      try {
+        image = await adminProductService.uploadPhoto(photo);
+        // Uploaded: if saving the product fails, trying again won't send the photo again
+        set('image', image);
+        setPhoto(null);
+      } catch (err) {
+        setSubmitError(getErrorMessage(err, "We couldn't upload the photo. Please try again."));
+        setSaving(false);
+        return;
+      }
+    }
     try {
-      const saved = await adminProductService.save(id, toProduct(form, initial));
+      const saved = await adminProductService.save(id, toProduct({ ...form, image }, initial));
       push(`${saved.name} ${id ? 'updated' : 'added to the store'}.`);
       navigate('/admin/products');
     } catch (err) {
@@ -131,10 +150,7 @@ function ProductForm({ id, initial }) {
         <textarea id={`${fieldId}-description`} name="description" rows={4} maxLength={1000} value={form.description} onChange={(e) => set('description', e.target.value)} className={`field ${errors.description ? 'field-error' : ''}`} {...describe('description')} />
         {errorText('description')}
       </div>
-      <div className="flex items-start gap-4">
-        <Field label="Image address" type="url" maxLength={255} placeholder="https://…" className="flex-1" {...bind('image')} />
-        {form.image && <SafeImage key={form.image} src={form.image} alt="Preview" className="h-28 w-20 shrink-0 rounded-xl" />}
-      </div>
+      <PhotoPicker image={form.image} photo={photo} error={errors.image} onPhoto={(chosen) => changePhoto(form.image, chosen)} onImage={(image) => changePhoto(image, null)} />
 
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Sizes</legend>

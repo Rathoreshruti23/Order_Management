@@ -1,3 +1,5 @@
+import { isUploadedImage } from './images';
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const isEmail = (v) => EMAIL_RE.test((v || '').trim());
@@ -68,7 +70,9 @@ export function validateProduct(p) {
     else if (!errors.price && Number(p.salePrice) > Number(p.price)) errors.salePrice = "The sale price can't be higher than the price.";
   }
   if (!p.description.trim()) errors.description = 'Enter a description.';
-  if (!/^https?:\/\/\S+$/.test(p.image.trim())) errors.image = 'Enter an image address that starts with https://.';
+  // p.photo: a chosen photo, uploaded when the product is saved
+  if (!p.photo && !p.image.trim()) errors.image = 'Choose a photo.';
+  else if (!p.photo && !isUploadedImage(p.image) && !/^https?:\/\/\S+$/.test(p.image.trim())) errors.image = 'The image address needs to start with https://.';
   if (!p.sizes.length) errors.sizes = 'Choose at least one size.';
   const names = p.colors.map((c) => c.name.trim().toLowerCase());
   if (names.some((n) => !n)) errors.colors = 'Enter a name for every colour.';

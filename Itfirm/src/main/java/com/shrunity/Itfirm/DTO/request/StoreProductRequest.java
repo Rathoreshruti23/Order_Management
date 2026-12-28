@@ -38,9 +38,11 @@ public record StoreProductRequest(
         @Size(max = 20, message = "Use at most 20 colours.")
         List<@NotNull @Valid Color> colors,
 
-        @NotBlank(message = "Enter an image address.")
+        @NotBlank(message = "Add a photo.")
         @Size(max = 255, message = "Use at most 255 characters.")
-        @Pattern(regexp = "https?://\\S+", message = "Enter an image address that starts with https://.")
+        // A web address, or an uploaded photo (see ImageController)
+        @Pattern(regexp = "https?://\\S+|/images/[0-9a-f]{32}",
+                message = "Upload a photo, or enter an image address that starts with https://.")
         String image,
 
         @NotBlank(message = "Enter a description.")

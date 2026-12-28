@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -43,11 +44,18 @@ public class GlobalExceptionHandler { //makes this class a global error handler.
         return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
     }
 
-    @ExceptionHandler({InvalidOrderException.class, InvalidProductException.class, InvalidPasswordResetException.class})
+    @ExceptionHandler({InvalidOrderException.class, InvalidProductException.class, InvalidPasswordResetException.class,
+            InvalidImageException.class})
     public ResponseEntity<Map<String, String>> handleInvalidRequest(RuntimeException ex) {
         Map<String, String> error = new HashMap<>();
         error.put("error", ex.getMessage());
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, String>> handleTooLarge(MaxUploadSizeExceededException ex) {
+        return new ResponseEntity<>(Map.of("error", "That photo is too large. Use one of at most 5 MB."),
+                HttpStatus.PAYLOAD_TOO_LARGE);
     }
 
     @ExceptionHandler(InvalidPriceException.class)

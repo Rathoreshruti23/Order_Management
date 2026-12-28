@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Shirt } from 'lucide-react';
+import { imageUrl } from '../utils/images';
 
 // Image with lazy loading, a fade-in and a placeholder if the URL fails.
 export default function SafeImage({ src, alt, className = '', imgClassName = '', ...rest }) {
@@ -22,7 +23,7 @@ export default function SafeImage({ src, alt, className = '', imgClassName = '',
   return (
     <div className={`overflow-hidden bg-blush-50 ${className}`}>
       <img
-        src={src}
+        src={imageUrl(src)}
         alt={alt}
         loading="lazy"
         decoding="async"
