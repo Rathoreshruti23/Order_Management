@@ -2,7 +2,7 @@ import { api } from './api';
 
 // Expected Spring Boot responses: { token | accessToken, user: { id, fullName, email, avatarUrl? } }
 // `user` may be omitted; the app then calls GET /auth/me.
-const normalize = (data) => ({ token: data?.token || data?.accessToken || null, user: data?.user || null });
+const normalize = (data) => ({ token: data?.token || data?.accessToken || null, user: data?.user || null, passwordRemoved: !!data?.passwordRemoved });
 
 export const authService = {
   async login({ email, password }) {

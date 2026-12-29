@@ -13,7 +13,7 @@ export function ToastProvider({ children }) {
     (message, type = 'success') => {
       const id = nextId++;
       setToasts((list) => [...list.slice(-2), { id, message, type }]);
-      setTimeout(() => dismiss(id), 3500);
+      setTimeout(() => dismiss(id), Math.max(3500, message.length * 70)); // time to read long ones
     },
     [dismiss],
   );

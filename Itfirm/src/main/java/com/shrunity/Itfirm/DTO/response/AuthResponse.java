@@ -8,4 +8,6 @@ import lombok.Setter;
 public class AuthResponse {
     private String token;
     private UserResponse user;
+    /** Whether signing in with Google made an earlier password stop working. */
+    private boolean passwordRemoved;
 }

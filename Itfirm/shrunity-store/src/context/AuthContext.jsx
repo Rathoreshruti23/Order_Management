@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authService } from '../services/authService';
 import { tokenStorage } from '../services/tokenStorage';
+import { useToast } from './ToastContext';
 import { UNAUTHORIZED_EVENT } from '../services/api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const { push } = useToast();
   const [user, setUser] = useState(null);
   // 'loading' while we validate a stored token with the backend.
   const [status, setStatus] = useState(tokenStorage.get() ? 'loading' : 'unauthenticated');
@@ -71,8 +73,12 @@ export function AuthProvider({ children }) {
   );
 
   const signInWithGoogle = useCallback(
-    async (idToken) => completeLogin(await authService.googleLogin(idToken), true),
-    [completeLogin],
+    async (idToken) => {
+      const data = await authService.googleLogin(idToken);
+      await completeLogin(data, true);
+      if (data.passwordRemoved) push("You're signed in with Google. Your old password no longer works, because this email address was never confirmed. You can choose a new one through “Forgot password?”.");
+    },
+    [completeLogin, push],
   );
 
   // Fetches the account again after it changed, for example when the email address was confirmed.

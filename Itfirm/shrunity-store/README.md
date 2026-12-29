@@ -19,7 +19,7 @@ With `VITE_USE_MOCK_DATA=true` the catalogue, the AI stylist and the newsletter 
 | Variable | Purpose |
 | --- | --- |
 | `VITE_API_BASE_URL` | Spring Boot base URL, e.g. `http://localhost:8080/api` |
-| `VITE_GOOGLE_CLIENT_ID` | Google OAuth *Web* client ID (public). Add `http://localhost:5173` under "Authorized JavaScript origins" in Google Cloud Console |
+| `VITE_GOOGLE_CLIENT_ID` | Google OAuth *Web* client ID (public). Add `http://localhost:5173` under "Authorized JavaScript origins" in Google Cloud Console. Start the backend with the same ID in `GOOGLE_CLIENT_ID` |
 | `VITE_USE_MOCK_DATA` | `true` = demo products / AI / newsletter, `false` (default) = call the API |
 
 Never put API secrets or AI provider keys in `VITE_*` variables: they are bundled into the browser code.
@@ -56,7 +56,7 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | --- | --- | --- |
 | `POST /auth/login` | `{ email, password }` | `{ token, user }` |
 | `POST /auth/register` | `{ fullName, email, password }` | `{ token, user }` (omit `token` if email verification is required) |
-| `POST /auth/google` | `{ idToken }` (Google ID token) | `{ token, user }` |
+| `POST /auth/google` | `{ idToken }` (Google ID token) | `{ token, user, passwordRemoved }`. Creates the account if there is none. `passwordRemoved` means an earlier password stopped working, because its email address was never confirmed |
 | `GET /auth/me` | Bearer token | `{ id, fullName, email, admin, confirmEmail, avatarUrl? }`. `confirmEmail` is true while the customer should confirm their address |
 | `POST /auth/confirm-email` | `{ token }` | 204; the emailed link is `/confirm-email#token=...` |
 | `POST /auth/resend-confirmation` | Bearer token | 202; 400 within a minute of the last link |
@@ -87,7 +87,7 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 `Product`: `{ id, name, category, price, salePrice, rating, reviewCount, sizes[], colors[{name,hex}], image, description, tags[], trending, isNew, stock }`. `stock` is `[{ size, color, quantity }]`, or `null` when it isn't tracked and the product never sells out.
 
 Backend notes:
-- Verify the Google ID token server-side (e.g. `GoogleIdTokenVerifier`) and then issue your own JWT.
+- Verify the Google ID token server-side (`GoogleTokenVerifier` does) and then issue your own JWT.
 - Price orders from your own catalogue. The frontend never sends prices.
 - Enable CORS for `http://localhost:5173` (and `http.cors(Customizer.withDefaults())` if Spring Security is on).
 - The JWT is kept in browser storage ("Remember me" = localStorage, otherwise sessionStorage). For production, consider an httpOnly SameSite cookie instead.

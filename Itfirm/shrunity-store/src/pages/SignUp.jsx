@@ -73,7 +73,6 @@ export default function SignUp() {
         {formError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900" role="alert">{formError}</p>}
         <button type="submit" disabled={busy} className="btn btn-primary w-full py-3">{busy ? 'Creating account…' : 'Sign Up'}</button>
       </form>
-      <div className="my-6 flex items-center gap-3 text-sm text-ink-mute"><span className="h-px flex-1 bg-ink/15" />or<span className="h-px flex-1 bg-ink/15" /></div>
       <GoogleAuthButton mode="signup" onCredential={onGoogle} />
       <p className="mt-8 text-center text-sm">Already have an account? <Link to="/signin" state={location.state} className="font-medium underline underline-offset-4 hover:text-blush-600">Sign in</Link></p>
     </AuthLayout>

@@ -102,7 +102,6 @@ export default function SignIn() {
             {formError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900" role="alert">{formError}</p>}
             <button type="submit" disabled={busy} className="btn btn-primary w-full py-3">{busy ? 'Signing in…' : 'Sign In'}</button>
           </form>
-          <div className="my-6 flex items-center gap-3 text-sm text-ink-mute"><span className="h-px flex-1 bg-ink/15" />or<span className="h-px flex-1 bg-ink/15" /></div>
           <GoogleAuthButton mode="signin" onCredential={onGoogle} />
           <p className="mt-8 text-center text-sm">New to Shrunity? <Link to="/signup" state={location.state} className="font-medium underline underline-offset-4 hover:text-blush-600">Create an account</Link></p>
         </>

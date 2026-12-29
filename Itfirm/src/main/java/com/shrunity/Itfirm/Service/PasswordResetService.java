@@ -88,6 +88,9 @@ public class PasswordResetService {
                         "This reset link has expired or was already used. Ask for a new one."));
         user.setPassword(passwordEncoder.encode(password)); // also ends every session, see JwtUtil
         user.setResetTokenHash(null);
+        if (!user.isEmailConfirmed()) {
+            user.setGoogleId(null); // a Google account that never proved the address is theirs loses access
+        }
         user.setEmailConfirmed(true); // only the owner of the address could get the link
     }
 
