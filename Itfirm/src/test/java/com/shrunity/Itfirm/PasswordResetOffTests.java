@@ -35,6 +35,13 @@ class PasswordResetOffTests {
 	}
 
 	@Test
+	void newsletterSignUpSaysThatItIsOff() {
+		given().port(port).contentType(ContentType.JSON).body(Map.of("email", "shopper@example.com"))
+				.post("/api/newsletter/subscribe")
+				.then().statusCode(503).body("error", containsString("isn't available"));
+	}
+
+	@Test
 	void saysSoInsteadOfPromisingAnEmail() {
 		given().port(port).contentType(ContentType.JSON).body(Map.of("email", "shopper@example.com"))
 				.post("/api/auth/forgot-password")

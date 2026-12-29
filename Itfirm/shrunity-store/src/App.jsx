@@ -16,6 +16,8 @@ import Orders from './pages/Orders';
 import AdminOrders from './pages/AdminOrders';
 import AdminProducts from './pages/AdminProducts';
 import AdminProductForm from './pages/AdminProductForm';
+import AdminNewsletter from './pages/AdminNewsletter';
+import NewsletterLink from './pages/NewsletterLink';
 import InfoPage from './pages/InfoPage';
 import NotFound from './pages/NotFound';
 
@@ -38,6 +40,9 @@ export default function App() {
         <Route path="admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
         <Route path="admin/products/new" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
         <Route path="admin/products/:id" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
+        <Route path="admin/newsletter" element={<AdminRoute><AdminNewsletter /></AdminRoute>} />
+        <Route path="newsletter/confirm" element={<NewsletterLink key="confirm" action="confirm" />} />
+        <Route path="newsletter/unsubscribe" element={<NewsletterLink key="unsubscribe" action="unsubscribe" />} />
         <Route path="about" element={<InfoPage page="about" />} />
         <Route path="contact" element={<InfoPage page="contact" />} />
         <Route path="privacy" element={<InfoPage page="privacy" />} />
