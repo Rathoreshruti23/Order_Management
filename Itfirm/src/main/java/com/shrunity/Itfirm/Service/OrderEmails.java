@@ -78,9 +78,10 @@ public class OrderEmails {
                             ? "your UPI ID, and email you when it's sent."
                             : "the way you paid. That usually takes 5 to 7 working days."));
             case RETURN_REFUNDED -> send(event, "We've sent your refund for order " + number, """
-                    We've sent %s to %s for the items you returned from order %s.
+                    We've sent %s%s for the items you returned from order %s.
 
-                    See your orders:""".formatted(rupees(order.orderReturn().refund()), order.orderReturn().upiId(), number));
+                    See your orders:""".formatted(rupees(order.orderReturn().refund()),
+                            cash(order) ? " to " + order.orderReturn().upiId() : "", number));
         }
     }
 

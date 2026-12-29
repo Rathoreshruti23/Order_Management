@@ -5,6 +5,7 @@ import jakarta.persistence.Embeddable;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -23,6 +24,8 @@ public class OrderReturn {
 
     /** The ones somebody still has to act on. */
     public static final List<String> OPEN = List.of(REQUESTED, APPROVED, REFUND_DUE);
+
+    private static final Duration TIME_FOR_RAZORPAY = Duration.ofHours(1);
 
     @Column(name = "return_status", length = 20)
     private String status;
@@ -48,12 +51,28 @@ public class OrderReturn {
     @Column(name = "return_note", length = 500)
     private String note;
 
+    /** Null for returns received before this was recorded. */
+    @Column(name = "return_received_at")
+    private Instant receivedAt;
+
+    /** What Razorpay had already sent back when the items arrived, in paise, for example as an apology. Null until
+     * PaymentJob has looked. */
+    @Column(name = "return_refunded_before")
+    private Long refundedBefore;
+
+    /** Whether an admin sent the money themselves. */
+    @Column(name = "return_refunded_by_hand")
+    private Boolean refundedByHand;
+
     /** What an admin can change the status to. */
     public List<String> next(boolean paidOnline) {
         return switch (status) {
             case REQUESTED -> List.of(APPROVED, DECLINED);
             case APPROVED -> List.of(REFUND_DUE, DECLINED);
-            case REFUND_DUE -> paidOnline ? List.of() : List.of(REFUNDED);
+            // Razorpay gets time to send it first, or the customer could be paid twice
+            case REFUND_DUE -> paidOnline && receivedAt != null
+                    && Instant.now().isBefore(receivedAt.plus(TIME_FOR_RAZORPAY))
+                    ? List.of() : List.of(REFUNDED);
             default -> List.of();
         };
     }

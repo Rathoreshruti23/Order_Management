@@ -10,9 +10,10 @@ import { api } from './api';
 //   Order: { id, createdAt, status, cancellable, total, paymentMethod, paymentStatus, payBefore, shippingAddress,
 //            returnBefore, orderReturn, items: [{ name, image, size, color, quantity, price, returnQuantity }] }
 //     returnBefore: until when a return can be asked for, or null if it can't.
-//     orderReturn: { status, reason, details, refund, upiId, note } or null.
+//     orderReturn: { status, reason, details, refund, upiId, note, refundedByHand } or null.
 // POST /orders/{id}/return  body: { items: [{ line, quantity }], reason, details, upiId } -> Order
 //   line is the position in the order's items, from 0. upiId is needed only if the order was paid in cash.
+// PUT  /orders/{id}/return/upi  body: { upiId } -> Order. Until that refund is sent.
 export const orderService = {
   async create({ items, shippingAddress, paymentMethod }) {
     const body = {
@@ -41,6 +42,10 @@ export const orderService = {
   },
   async requestReturn(id, { items, reason, details, upiId }) {
     const { data } = await api.post(`/orders/${id}/return`, { items, reason, details, upiId });
+    return data;
+  },
+  async changeUpiId(id, upiId) {
+    const { data } = await api.put(`/orders/${id}/return/upi`, { upiId });
     return data;
   },
   async cancel(id) {

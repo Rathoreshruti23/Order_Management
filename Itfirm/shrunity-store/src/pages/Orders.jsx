@@ -103,11 +103,11 @@ export default function Orders() {
                 </ul>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-3">
                   {o.cancellable ? <button type="button" onClick={() => cancel(o)} disabled={busyId === o.id} className="text-sm underline underline-offset-4 hover:text-red-700 disabled:opacity-60">Cancel order<span className="sr-only"> #{o.id}</span></button>
-                    : o.returnBefore && returningId !== o.id ? <button type="button" onClick={() => setReturningId(o.id)} className="text-sm underline underline-offset-4">Return items<span className="sr-only"> of order #{o.id}</span> until {new Date(o.returnBefore).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</button> : <span />}
+                    : o.returnBefore && returningId !== o.id ? <button type="button" onClick={() => setReturningId(o.id)} className="text-sm underline underline-offset-4">Return items<span className="sr-only"> of order #{o.id}</span> until {new Date(o.returnBefore).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}</button> : <span />}
                   <p className="font-semibold">Total {formatINR(o.total)}{PAYMENT_NOTES[o.paymentStatus] && <span className="font-normal text-ink-soft">, {PAYMENT_NOTES[o.paymentStatus]}</span>}</p>
                 </div>
                 {returningId === o.id && <ReturnForm order={o} onDone={returnSent} onCancel={() => setReturningId(null)} />}
-                {o.orderReturn && <ReturnStatus order={o} />}
+                {o.orderReturn && <ReturnStatus order={o} onChange={replace} />}
                 {o.payBefore && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 p-4 text-sm">
                     <p>Pay by {new Date(o.payBefore).toLocaleTimeString('en-IN', { timeStyle: 'short' })} to keep these items.</p>

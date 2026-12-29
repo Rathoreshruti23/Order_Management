@@ -2,6 +2,7 @@ package com.shrunity.Itfirm.Controller;
 
 import com.shrunity.Itfirm.DTO.request.OrderRequest;
 import com.shrunity.Itfirm.DTO.request.ReturnRequest;
+import com.shrunity.Itfirm.DTO.request.UpiIdRequest;
 import com.shrunity.Itfirm.DTO.response.OrderResponse;
 import com.shrunity.Itfirm.DTO.response.PaymentStart;
 import com.shrunity.Itfirm.Repository.UserRepository;
@@ -16,6 +17,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -67,6 +69,13 @@ public class OrderController {
     public OrderResponse requestReturn(Authentication authentication, @PathVariable Long id,
                                        @Valid @RequestBody ReturnRequest request) {
         return returnService.request(currentUser(authentication), id, request);
+    }
+
+    /** Until the refund of an order paid in cash is sent. */
+    @PutMapping("/{id}/return/upi")
+    public OrderResponse changeUpiId(Authentication authentication, @PathVariable Long id,
+                                     @RequestBody UpiIdRequest request) {
+        return returnService.changeUpiId(currentUser(authentication), id, request.upiId());
     }
 
     /** After the payment window closes. */

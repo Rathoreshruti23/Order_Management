@@ -268,6 +268,78 @@ class OnlinePaymentTests {
 				.put("/api/admin/orders/" + id + "/return").then();
 	}
 
+	private ValidatableResponse markSent(int id, String upiId) {
+		return as(admin).body(Map.of("status", "Refunded", "upiId", upiId)).put("/api/admin/orders/" + id + "/return").then();
+	}
+
+	private void changeOrder(int id, java.util.function.Consumer<CustomerOrder> change) {
+		CustomerOrder order = orderRepository.findById((long) id).orElseThrow();
+		change.accept(order);
+		orderRepository.save(order);
+	}
+
+	@Test
+	void anEarlierRefundIsNotTakenOffTheReturn() {
+		int id = deliver("ONLINE", 2);
+		RAZORPAY.payments.get("pay_1").put("amount_refunded", 50000); // the shop said sorry for a late delivery
+		askReturn(id, 1, "").statusCode(200);
+		setReturn(id, "Approved", "", false).statusCode(200);
+		setReturn(id, "Refund due", "", false).statusCode(200);
+		job.run();
+		job.run();
+		assertEquals(List.of("pay_1:" + PAISE), RAZORPAY.refunds);
+		as(shopper).get("/api/orders").then().body("[0].orderReturn.status", equalTo("Refunded"));
+	}
+
+	@Test
+	void refundRazorpayRefusesCanBeClosedByHand() {
+		int id = deliver("ONLINE", 1);
+		askReturn(id, 1, "").statusCode(200);
+		setReturn(id, "Approved", "", false).statusCode(200);
+		setReturn(id, "Refund due", "", false).statusCode(200);
+		RAZORPAY.down = true;
+		job.run();
+		markSent(id, "").statusCode(400); // give Razorpay time first
+		changeOrder(id, o -> org.springframework.test.util.ReflectionTestUtils.setField(o.getOrderReturn(), "receivedAt",
+				Instant.now().minus(Duration.ofHours(2))));
+		markSent(id, "").statusCode(200).body("orderReturn.status", equalTo("Refunded"));
+		as(shopper).get("/api/orders").then().body("[0].orderReturn.refundedByHand", equalTo(true));
+		assertTrue(email(5).getText().contains("We've sent \u20B92,499 for the items"));
+		RAZORPAY.down = false;
+		changeOrder(id, o -> assertNull(o.getPaymentCheckAt()));
+		job.run();
+		assertTrue(RAZORPAY.refunds.isEmpty());
+	}
+
+	@Test
+	void upiIdCanBeCorrectedUntilTheRefundIsSent() {
+		int id = deliver("COD", 1);
+		askReturn(id, 1, "ahsa@okbank").statusCode(200);
+		setReturn(id, "Approved", "", false).statusCode(200);
+		setReturn(id, "Refund due", "", false).statusCode(200);
+		as(admin).body(Map.of("upiId", "boss@okbank")).put("/api/orders/" + id + "/return/upi").then().statusCode(404);
+		as(shopper).body(Map.of("upiId", "nonsense")).put("/api/orders/" + id + "/return/upi").then().statusCode(400);
+		as(shopper).body(Map.of("upiId", "asha@okbank")).put("/api/orders/" + id + "/return/upi")
+				.then().statusCode(200).body("orderReturn.upiId", equalTo("asha@okbank"));
+		// The admin's page still shows the old one
+		markSent(id, "ahsa@okbank").statusCode(400).body("error", containsString("asha@okbank"));
+		markSent(id, "asha@okbank").statusCode(200);
+		as(shopper).body(Map.of("upiId", "late@okbank")).put("/api/orders/" + id + "/return/upi").then().statusCode(400);
+	}
+
+	@Test
+	void returnsStayOpenAllOfTheLastDay() {
+		int id = deliver("COD", 1);
+		java.time.ZonedDateTime today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))
+				.atStartOfDay(java.time.ZoneId.of("Asia/Kolkata"));
+		changeOrder(id, o -> o.setDeliveredAt(today.minusDays(7).toInstant()));
+		as(shopper).get("/api/orders").then().body("[0].returnBefore", notNullValue());
+		changeOrder(id, o -> o.setDeliveredAt(today.minusDays(7).minusMinutes(1).toInstant()));
+		as(shopper).get("/api/orders").then().body("[0].returnBefore", nullValue());
+		changeOrder(id, o -> o.setDeliveredAt(today.minusDays(7).toInstant()));
+		askReturn(id, 1, "a.b@bank").statusCode(200);
+	}
+
 	@Test
 	void returningPartOfAnOnlineOrderRefundsThatPart() {
 		int id = deliver("ONLINE", 3);
@@ -301,6 +373,7 @@ class OnlinePaymentTests {
 		setReturn(id, "Approved", "", false).statusCode(200);
 		setReturn(id, "Refund due", "", false).statusCode(200);
 		assertEquals(4, stock()); // damaged, so not for sale again
+		job.run(); // notes that nothing was refunded before
 		RAZORPAY.down = true;
 		job.run();
 		as(shopper).get("/api/orders").then().body("[0].orderReturn.status", equalTo("Refund due"));
@@ -322,7 +395,7 @@ class OnlinePaymentTests {
 		setReturn(id, "Approved", "", false).statusCode(200);
 		setReturn(id, "Refund due", "", true).statusCode(200).body("orderReturn.nextStatuses", equalTo(List.of("Refunded")));
 		job.run();
-		setReturn(id, "Refunded", "", false).statusCode(200);
+		markSent(id, "asha.rao@okbank").statusCode(200);
 		assertTrue(email(5).getText().contains("We've sent \u20B92,499 to asha.rao@okbank"));
 		assertTrue(RAZORPAY.refunds.isEmpty());
 		assertEquals(5, stock());

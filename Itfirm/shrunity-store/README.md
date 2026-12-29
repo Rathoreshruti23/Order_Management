@@ -76,8 +76,9 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `GET /orders` | | `Order[]` or `Page` |
 | `POST /orders/{id}/cancel` | | `Order`, until it ships |
 | `POST /orders/{id}/return` | `{ items: [{ line, quantity }], reason, details?, upiId? }` | `Order`. Within 7 days of delivery, once per order. `upiId` is needed if it was paid in cash |
+| `PUT /orders/{id}/return/upi` | `{ upiId }` | `Order`. Until the refund of an order paid in cash is sent |
 | `GET /admin/orders/returns` (admin) | `page, size` | like `/admin/orders`, for returns that need something done |
-| `PUT /admin/orders/{id}/return` (admin) | `{ status, note, restock }` | the updated order. `status` is one of `orderReturn.nextStatuses`; declining needs a `note` |
+| `PUT /admin/orders/{id}/return` (admin) | `{ status, note, restock, upiId }` | the updated order. `status` is one of `orderReturn.nextStatuses`; declining needs a `note`, and `Refunded` needs the `upiId` the money was sent to if it was paid in cash |
 | `GET /admin/orders` (admin) | `status, page, size` | `{ content, page, totalPages, totalElements }` |
 | `PUT /admin/orders/{id}/status` (admin) | `{ status }` | the updated order |
 | `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |

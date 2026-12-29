@@ -20,6 +20,7 @@ import org.hibernate.annotations.BatchSize;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,7 +31,8 @@ import java.util.List;
 public class CustomerOrder {
 
     private static final Duration TIME_TO_PAY = Duration.ofMinutes(30);
-    private static final Duration TIME_TO_RETURN = Duration.ofDays(7);
+    private static final int DAYS_TO_RETURN = 7;
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -91,7 +93,9 @@ public class CustomerOrder {
         if (!OrderStatus.DELIVERED.equals(status) || deliveredAt == null || orderReturn != null) {
             return null;
         }
-        Instant end = deliveredAt.plus(TIME_TO_RETURN);
+        // All of the last day counts, because customers see only the date
+        Instant end = deliveredAt.atZone(INDIA).toLocalDate().plusDays(DAYS_TO_RETURN + 1).atStartOfDay(INDIA)
+                .toInstant().minusSeconds(1);
         return Instant.now().isBefore(end) ? end : null;
     }
 

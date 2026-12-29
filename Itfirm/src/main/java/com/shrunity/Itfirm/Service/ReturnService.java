@@ -51,14 +51,29 @@ public class ReturnService {
         orderReturn.setDetails(request.details() == null || request.details().isBlank() ? null : request.details().trim());
         orderReturn.setRefund(refund);
         if (!order.isPaidOnline()) {
-            String upiId = request.upiId() == null ? "" : request.upiId().trim();
-            if (upiId.length() > 100 || !upiId.matches("[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9]+")) {
-                throw new InvalidOrderException("Enter the UPI ID to send your refund to, like name@bank.");
-            }
-            orderReturn.setUpiId(upiId);
+            orderReturn.setUpiId(checkedUpiId(request.upiId()));
         }
         order.setOrderReturn(orderReturn);
         return OrderResponse.from(order);
+    }
+
+    /** The customer corrects where the refund of an order paid in cash goes. */
+    public OrderResponse changeUpiId(User user, Long orderId, String upiId) {
+        CustomerOrder order = orderService.findOwnForUpdate(user, orderId);
+        OrderReturn orderReturn = order.getOrderReturn();
+        if (orderReturn == null || order.isPaidOnline() || !OrderReturn.OPEN.contains(orderReturn.getStatus())) {
+            throw new InvalidOrderException("The UPI ID can't be changed any more.");
+        }
+        orderReturn.setUpiId(checkedUpiId(upiId));
+        return OrderResponse.from(order);
+    }
+
+    private static String checkedUpiId(String typed) {
+        String upiId = typed == null ? "" : typed.trim();
+        if (upiId.length() > 100 || !upiId.matches("[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9]+")) {
+            throw new InvalidOrderException("Enter the UPI ID to send your refund to, like name@bank.");
+        }
+        return upiId;
     }
 
     /** For admins. */
@@ -76,8 +91,17 @@ public class ReturnService {
             }
             orderReturn.setNote(request.note().trim());
         }
+        if (OrderReturn.REFUNDED.equals(status)) {
+            if (!order.isPaidOnline() && !orderReturn.getUpiId().equals(request.upiId())) {
+                throw new InvalidOrderException("The customer has changed their UPI ID to " + orderReturn.getUpiId()
+                        + ". Check where you sent the money before you mark it as sent.");
+            }
+            orderReturn.setRefundedByHand(true);
+            order.setPaymentCheckAt(null); // so PaymentJob doesn't send it too
+        }
         orderReturn.setStatus(status);
         if (OrderReturn.REFUND_DUE.equals(status)) {
+            orderReturn.setReceivedAt(Instant.now());
             if (request.restock()) {
                 stockService.putBack(returned(order));
             }

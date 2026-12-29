@@ -3,6 +3,7 @@ import Field from './Field';
 import { orderService } from '../services/orderService';
 import { getErrorMessage } from '../services/api';
 import { formatINR } from '../utils/format';
+import { isUpiId, UPI_HELP } from '../utils/upi';
 
 // Keep in step with ReturnRequest.java
 const REASONS = ["Doesn't fit", 'Not as described', 'Damaged or faulty', 'Wrong item', 'Changed my mind'];
@@ -24,7 +25,7 @@ export default function ReturnForm({ order, onDone, onCancel }) {
     e.preventDefault();
     if (!refund) return setError('Choose what you want to return.');
     if (!form.reason) return setError('Choose a reason.');
-    if (cash && !/^[\w.-]{2,}@[a-z][a-z0-9]+$/i.test(form.upiId.trim())) return setError('Enter the UPI ID to send your refund to, like name@bank.');
+    if (cash && !isUpiId(form.upiId)) return setError(UPI_HELP);
     setBusy(true);
     setError('');
     try {

@@ -208,20 +208,28 @@ public class PaymentService {
         order.setPaymentCheckAt(null);
     }
 
-    /** Sends back the price of the returned items only. */
+    /**
+     * Sends back the price of the returned items only. The first run just saves how much had been refunded before, so
+     * that a later one can tell an earlier try that worked, but that we didn't get to save, from other refunds.
+     */
     private void refundReturn(CustomerOrder order) {
-        // Checked first, in case an earlier try worked but we didn't get to save it
+        OrderReturn orderReturn = order.getOrderReturn();
         Payment payment = razorpay.payment(order.getRazorpayPaymentId());
-        long left = order.getOrderReturn().getRefund() * 100L - payment.amountRefunded();
-        if (payment.amountRefunded() > 0) {
-            log.warn("Return of order {}: {} paise of payment {} were already refunded, so only the rest of the {} "
-                    + "rupees is sent.", order.getId(), payment.amountRefunded(), payment.id(),
-                    order.getOrderReturn().getRefund());
+        if (orderReturn.getRefundedBefore() == null) {
+            orderReturn.setRefundedBefore(payment.amountRefunded());
+            order.setPaymentCheckAt(Instant.now());
+            return;
+        }
+        long due = orderReturn.getRefund() * 100L - (payment.amountRefunded() - orderReturn.getRefundedBefore());
+        long left = Math.min(due, payment.amount() - payment.amountRefunded());
+        if (left < due) {
+            log.warn("Return of order {}: {} paise are due but only {} of payment {} haven't been refunded yet.",
+                    order.getId(), due, left, payment.id());
         }
         if (left > 0) {
             razorpay.refund(payment.id(), left);
         }
-        order.getOrderReturn().setStatus(OrderReturn.REFUNDED);
+        orderReturn.setStatus(OrderReturn.REFUNDED);
         order.setPaymentCheckAt(null);
     }
 
