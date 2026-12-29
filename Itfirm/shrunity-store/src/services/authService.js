@@ -25,6 +25,13 @@ export const authService = {
   async forgotPassword(email) {
     await api.post('/auth/forgot-password', { email: email.trim() });
   },
+  async confirmEmail(token) {
+    await api.post('/auth/confirm-email', { token });
+  },
+  // For the signed-in customer
+  async resendConfirmation() {
+    await api.post('/auth/resend-confirmation');
+  },
   async resetPassword({ token, password }) {
     await api.post('/auth/reset-password', { token, password });
   },

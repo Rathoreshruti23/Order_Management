@@ -18,4 +18,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // Locked, so a reset link can't be used twice at the same moment
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findByResetTokenHash(String resetTokenHash);
+
+    Optional<User> findByConfirmTokenHash(String confirmTokenHash);
 }

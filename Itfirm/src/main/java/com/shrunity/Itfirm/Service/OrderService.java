@@ -111,10 +111,12 @@ public class OrderService {
         return AdminOrderResponse.from(order);
     }
 
-    /** Has the customer emailed once this change is saved. */
+    /** Has the customer emailed once this change is saved, if they have confirmed their address. */
     private OrderResponse announce(News news, CustomerOrder order) {
         OrderResponse response = OrderResponse.from(order);
-        events.publishEvent(new OrderChanged(news, order.getUser().getEmail(), response));
+        if (order.getUser().isEmailConfirmed()) {
+            events.publishEvent(new OrderChanged(news, order.getUser().getEmail(), response));
+        }
         return response;
     }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ConfirmEmailNotice from '../components/ConfirmEmailNotice';
 import OrderStatusBadge from '../components/OrderStatusBadge';
 import SafeImage from '../components/SafeImage';
 import { EmptyState, ErrorState, PageLoader } from '../components/StateViews';
@@ -44,6 +45,7 @@ export default function Orders() {
   return (
     <div className="container-page max-w-3xl py-10">
       <h1 className="section-title">Your orders</h1>
+      <ConfirmEmailNotice />
       <div className="mt-8">
         {state.loading ? (
           <PageLoader label="Loading orders…" />

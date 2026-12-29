@@ -50,14 +50,16 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |
 | `POST /auth/login` | `{ email, password }` | `{ token, user }` |
 | `POST /auth/register` | `{ fullName, email, password }` | `{ token, user }` (omit `token` if email verification is required) |
 | `POST /auth/google` | `{ idToken }` (Google ID token) | `{ token, user }` |
-| `GET /auth/me` | Bearer token | `{ id, fullName, email, admin, avatarUrl? }` |
+| `GET /auth/me` | Bearer token | `{ id, fullName, email, admin, confirmEmail, avatarUrl? }`. `confirmEmail` is true while the customer should confirm their address |
+| `POST /auth/confirm-email` | `{ token }` | 204; the emailed link is `/confirm-email#token=...` |
+| `POST /auth/resend-confirmation` | Bearer token | 202; 400 within a minute of the last link |
 | `POST /auth/forgot-password` | `{ email }` | 202 for any address; 503 if the backend has no mail server |
 | `POST /auth/reset-password` | `{ token, password }` | 204; the emailed link is `/reset-password#token=...` |
 | `GET /products` | `category, q, sort, maxPrice, trending, isNew, limit` | `Product[]` or Spring `Page` |

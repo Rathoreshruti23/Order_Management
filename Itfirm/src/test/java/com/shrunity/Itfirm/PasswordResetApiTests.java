@@ -47,6 +47,8 @@ class PasswordResetApiTests {
 	void setup() {
 		RestAssured.port = port;
 		post("register", Map.of("fullName", "Test", "email", EMAIL, "password", "oldsecret1")).statusCode(200);
+		verify(mailSender, timeout(5000)).send(any(SimpleMailMessage.class)); // confirm your address
+		clearInvocations(mailSender);
 	}
 
 	@AfterEach
@@ -95,7 +97,9 @@ class PasswordResetApiTests {
 		assertNotEquals(token, userRepository.findByEmail(EMAIL).orElseThrow().getResetTokenHash());
 		login("oldsecret1").statusCode(200); // asking changes nothing by itself
 
+		assertFalse(userRepository.findByEmail(EMAIL).orElseThrow().isEmailConfirmed());
 		reset(token, "newsecret2").statusCode(204);
+		assertTrue(userRepository.findByEmail(EMAIL).orElseThrow().isEmailConfirmed()); // the link proved it
 		login("oldsecret1").statusCode(401);
 		given().header("Authorization", "Bearer " + session).get("/api/auth/me").then().statusCode(401);
 		String fresh = login("newsecret2").statusCode(200).extract().path("token");

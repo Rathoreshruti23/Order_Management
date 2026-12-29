@@ -3,6 +3,7 @@ package com.shrunity.Itfirm.Service;
 import com.shrunity.Itfirm.Repository.UserRepository;
 import com.shrunity.Itfirm.entity.User;
 import com.shrunity.Itfirm.exception.InvalidPasswordResetException;
+import com.shrunity.Itfirm.util.LinkToken;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -10,13 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 
 @Service
 public class PasswordResetService {
@@ -25,7 +21,6 @@ public class PasswordResetService {
     // Stops someone filling a customer's inbox by asking over and over
     static final Duration MIN_WAIT = Duration.ofMinutes(1);
 
-    private final SecureRandom random = new SecureRandom();
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TransactionTemplate transaction;
@@ -49,9 +44,7 @@ public class PasswordResetService {
      */
     @Async
     public void sendLink(String email) {
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String token = LinkToken.create();
 
         // Saved before sending, so a slow mail server doesn't hold a database lock
         String recipient = transaction.execute(status -> saveToken(email, token));
@@ -81,7 +74,7 @@ public class PasswordResetService {
                 && user.getResetRequestedAt().plus(MIN_WAIT).isAfter(now))) {
             return null;
         }
-        user.setResetTokenHash(hash(token)); // replaces, and so cancels, any earlier link
+        user.setResetTokenHash(LinkToken.hash(token)); // replaces, and so cancels, any earlier link
         user.setResetRequestedAt(now);
         return user.getEmail();
     }
@@ -89,12 +82,13 @@ public class PasswordResetService {
     @Transactional
     public void reset(String token, String password) {
         checkPassword(password);
-        User user = userRepository.findByResetTokenHash(hash(token == null ? "" : token))
+        User user = userRepository.findByResetTokenHash(LinkToken.hash(token))
                 .filter(u -> u.isEnabled() && u.getResetRequestedAt().plus(LINK_LIFETIME).isAfter(Instant.now()))
                 .orElseThrow(() -> new InvalidPasswordResetException(
                         "This reset link has expired or was already used. Ask for a new one."));
         user.setPassword(passwordEncoder.encode(password)); // also ends every session, see JwtUtil
         user.setResetTokenHash(null);
+        user.setEmailConfirmed(true); // only the owner of the address could get the link
     }
 
     // The same rules as the storefront's sign-up form
@@ -106,15 +100,6 @@ public class PasswordResetService {
         }
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) { // the most BCrypt accepts
             throw new InvalidPasswordResetException("That password is too long. Use at most 72 characters.");
-        }
-    }
-
-    private static String hash(String token) {
-        try {
-            return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e); // every Java version has SHA-256
         }
     }
 }

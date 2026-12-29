@@ -75,6 +75,16 @@ export function AuthProvider({ children }) {
     [completeLogin],
   );
 
+  // Fetches the account again after it changed, for example when the email address was confirmed.
+  const refreshUser = useCallback(async () => {
+    if (!tokenStorage.get()) return;
+    try {
+      setUser(await authService.me());
+    } catch {
+      /* keep what we have */
+    }
+  }, []);
+
   const signOut = useCallback(() => {
     tokenStorage.clear();
     setUser(null);
@@ -82,8 +92,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, status, isAuthenticated: status === 'authenticated', signIn, signUp, signInWithGoogle, signOut }),
-    [user, status, signIn, signUp, signInWithGoogle, signOut],
+    () => ({ user, status, isAuthenticated: status === 'authenticated', signIn, signUp, signInWithGoogle, signOut, refreshUser }),
+    [user, status, signIn, signUp, signInWithGoogle, signOut, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

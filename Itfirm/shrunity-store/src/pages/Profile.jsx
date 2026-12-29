@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { LogOut, Package } from 'lucide-react';
+import ConfirmEmailNotice from '../components/ConfirmEmailNotice';
 import { useAuth } from '../context/AuthContext';
 
 export default function Profile() {
@@ -22,6 +23,7 @@ export default function Profile() {
             <p className="truncate text-sm text-ink-soft">{user?.email}</p>
           </div>
         </div>
+        <ConfirmEmailNotice />
         <div className="mt-8 flex flex-wrap gap-3">
           <Link to="/orders" className="btn btn-soft"><Package className="h-4 w-4" aria-hidden="true" />View orders</Link>
           <button type="button" onClick={() => { signOut(); navigate('/'); }} className="btn btn-outline"><LogOut className="h-4 w-4" aria-hidden="true" />Sign out</button>

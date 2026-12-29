@@ -8,6 +8,7 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -49,6 +50,11 @@ public class Mailer {
     /** A link to a page of the storefront; path starts with a slash. */
     public String link(String path) {
         return storefrontUrl + path;
+    }
+
+    @Async
+    public void sendInBackground(String to, String subject, String text) {
+        send(to, subject, text);
     }
 
     /** Waits for the mail server, so call it in the background. Failures are logged, not thrown or retried. */
