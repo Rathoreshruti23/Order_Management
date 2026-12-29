@@ -33,7 +33,7 @@ export function getErrorMessage(error, fallback = 'Something went wrong. Please 
   if (data?.message) return data.message;
   // Spring's default error body ({ status, path, error: 'Not Found' }) isn't meant for shoppers.
   if (data?.error && typeof data.error === 'string' && !data.path) return data.error;
-  if (!error?.response) {
+  if (error?.isAxiosError && !error.response) {
     return "We couldn't reach the server. Check your connection and that the backend is running.";
   }
   return fallback;

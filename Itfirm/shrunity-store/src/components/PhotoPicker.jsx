@@ -5,13 +5,14 @@ import SafeImage from './SafeImage';
 import { isUploadedImage } from '../utils/images';
 import { preparePhoto } from '../utils/photo';
 
-// Choose a photo from this device, or paste a web address.
+// Choose a photo from this device, or paste a web address. onBusy says when a chosen photo is still being opened.
 //   image: the saved or typed address; photo: a chosen photo that isn't uploaded yet, or null
-export default function PhotoPicker({ image, photo, error, onImage, onPhoto }) {
+export default function PhotoPicker({ image, photo, error, onImage, onPhoto, onBusy }) {
   const id = useId();
   const [preview, setPreview] = useState('');
   const [problem, setProblem] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
+  const setBusy = (value) => { setBusyState(value); onBusy(value); };
 
   useEffect(() => {
     if (!photo) return undefined;

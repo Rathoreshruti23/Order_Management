@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import AdminReturn from '../components/AdminReturn';
 import OrderStatusBadge from '../components/OrderStatusBadge';
 import { EmptyState, ErrorState, PageLoader } from '../components/StateViews';
 import { useToast } from '../context/ToastContext';
@@ -7,10 +8,11 @@ import { adminOrderService } from '../services/adminOrderService';
 import { getErrorMessage } from '../services/api';
 import { formatINR } from '../utils/format';
 
-const STATUSES = ['Placed', 'Shipped', 'Delivered', 'Cancelled'];
+const STATUSES = ['Awaiting payment', 'Placed', 'Shipped', 'Delivered', 'Cancelled'];
+const RETURNS = 'returns'; // in the address, instead of a status: returns that need something done
 const ACTIONS = { Shipped: 'Mark as shipped', Delivered: 'Mark as delivered', Cancelled: 'Cancel order' };
 
-function OrderCard({ order, busy, onChange }) {
+function OrderCard({ order, busy, onChange, onReturnChange }) {
   const a = order.shippingAddress;
   return (
     <li className="rounded-3xl bg-white p-5 sm:p-6">
@@ -35,13 +37,14 @@ function OrderCard({ order, busy, onChange }) {
         </div>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-4">
-        <p className="text-sm"><span className="font-semibold">Total {formatINR(order.total)}</span><span className="text-ink-soft">, {order.shippingFee ? `including ${formatINR(order.shippingFee)} shipping` : 'free shipping'}, {order.paymentMethod === 'COD' ? 'cash on delivery' : order.paymentMethod}</span></p>
+        <p className="text-sm"><span className="font-semibold">Total {formatINR(order.total)}</span><span className="text-ink-soft">, {order.shippingFee ? `including ${formatINR(order.shippingFee)} shipping` : 'free shipping'}, {order.paymentMethod === 'COD' ? 'cash on delivery' : `online payment: ${order.paymentStatus.toLowerCase()}`}</span></p>
         <div className="flex flex-wrap gap-2">
           {order.nextStatuses.map((s) => (
             <button key={s} type="button" disabled={busy} onClick={() => onChange(order, s)} className={`btn ${s === 'Cancelled' ? 'btn-outline' : 'btn-primary'}`}>{ACTIONS[s] || s}<span className="sr-only"> #{order.id}</span></button>
           ))}
         </div>
       </div>
+      {order.orderReturn && <AdminReturn key={order.orderReturn.status} order={order} busy={busy} onChange={onReturnChange} />}
     </li>
   );
 }
@@ -58,8 +61,7 @@ export default function AdminOrders() {
   useEffect(() => {
     let cancelled = false;
     setState({ data: null, error: '' });
-    adminOrderService
-      .list({ status, page })
+    (status === RETURNS ? adminOrderService.listReturns({ page }) : adminOrderService.list({ status, page }))
       .then((data) => !cancelled && setState({ data, error: '' }))
       .catch((err) => !cancelled && setState({ data: null, error: getErrorMessage(err, "We couldn't load the orders.") }));
     return () => { cancelled = true; };
@@ -73,16 +75,30 @@ export default function AdminOrders() {
     setParams(next);
   };
 
+  const replace = (updated) => setState((s) => ({ ...s, data: s.data && { ...s.data, content: s.data.content.map((o) => (o.id === updated.id ? updated : o)) } }));
+
   const change = async (order, nextStatus) => {
-    if (nextStatus === 'Cancelled' && !window.confirm(`Cancel order #${order.id}? This can't be undone. ${order.status === 'Shipped' ? "Its items won't go back into stock: add them by editing the products once the parcel returns." : 'Its items go back into stock.'}`)) return;
+    if (nextStatus === 'Cancelled' && !window.confirm(`Cancel order #${order.id}? This can't be undone. ${order.status === 'Shipped' ? "Its items won't go back into stock: add them by editing the products once the parcel returns." : 'Its items go back into stock.'}${order.paymentStatus === 'Paid' ? ` The customer gets ${formatINR(order.total)} back.` : ''}`)) return;
     setBusyId(order.id);
     try {
-      const updated = await adminOrderService.updateStatus(order.id, nextStatus);
-      setState((s) => ({ ...s, data: s.data && { ...s.data, content: s.data.content.map((o) => (o.id === updated.id ? updated : o)) } }));
+      replace(await adminOrderService.updateStatus(order.id, nextStatus));
       push(`Order #${order.id} is now ${nextStatus.toLowerCase()}.`);
     } catch (err) {
       push(getErrorMessage(err, `We couldn't update order #${order.id}.`), 'error');
       // The order may have changed since the page loaded, for example if the customer cancelled it.
+      if (err.response?.status === 400) reload();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const changeReturn = async (order, change) => {
+    setBusyId(order.id);
+    try {
+      replace(await adminOrderService.updateReturn(order.id, change));
+      push(`Return for order #${order.id} updated.`);
+    } catch (err) {
+      push(getErrorMessage(err, `We couldn't update the return for order #${order.id}.`), 'error');
       if (err.response?.status === 400) reload();
     } finally {
       setBusyId(null);
@@ -98,6 +114,7 @@ export default function AdminOrders() {
       <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
         <button type="button" onClick={() => show('')} aria-pressed={!status} className={pill(!status)}>All</button>
         {STATUSES.map((s) => <button key={s} type="button" onClick={() => show(s)} aria-pressed={status === s} className={pill(status === s)}>{s}</button>)}
+        <button type="button" onClick={() => show(RETURNS)} aria-pressed={status === RETURNS} className={pill(status === RETURNS)}>Returns to handle</button>
       </div>
       <div className="mt-8">
         {error ? (
@@ -105,14 +122,14 @@ export default function AdminOrders() {
         ) : !data ? (
           <PageLoader label="Loading orders…" />
         ) : data.content.length === 0 ? (
-          <EmptyState title={status ? `No ${status.toLowerCase()} orders` : 'No orders here'}>
-            {page > 0 ? <button type="button" onClick={() => show(status)} className="btn btn-outline">Go to the first page</button> : <p>Orders appear here when customers place them.</p>}
+          <EmptyState title={status === RETURNS ? 'No returns to handle' : status ? `No ${status.toLowerCase()} orders` : 'No orders here'}>
+            {page > 0 ? <button type="button" onClick={() => show(status)} className="btn btn-outline">Go to the first page</button> : <p>{status === RETURNS ? 'Returns appear here when customers ask for them.' : 'Orders appear here when customers place them.'}</p>}
           </EmptyState>
         ) : (
           <>
             <p className="mb-4 text-sm text-ink-soft" role="status">{data.totalElements} {data.totalElements === 1 ? 'order' : 'orders'}</p>
             <ul className="space-y-5">
-              {data.content.map((o) => <OrderCard key={o.id} order={o} busy={busyId === o.id} onChange={change} />)}
+              {data.content.map((o) => <OrderCard key={o.id} order={o} busy={busyId === o.id} onChange={change} onReturnChange={changeReturn} />)}
             </ul>
             {data.totalPages > 1 && (
               <nav aria-label="Pages" className="mt-8 flex items-center justify-center gap-4 text-sm">

@@ -188,6 +188,10 @@ class CartAndOrderApiTests {
 		Map<String, Object> badPayment = order(line(dress, "M", "Rose", 1));
 		badPayment.put("paymentMethod", "FREE");
 		as(shopper).body(badPayment).post("/api/orders").then().statusCode(400);
+		// Razorpay isn't set up in this test
+		badPayment.put("paymentMethod", "ONLINE");
+		as(shopper).body(badPayment).post("/api/orders").then().statusCode(400).body("error", containsString("cash on delivery"));
+		as(shopper).get("/api/orders/payment-methods").then().statusCode(200).body("$", equalTo(List.of("COD")));
 
 		Map<String, Object> badAddress = order(line(dress, "M", "Rose", 1));
 		badAddress.put("shippingAddress", Map.of("fullName", "Test", "phone", "123"));

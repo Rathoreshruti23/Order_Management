@@ -24,7 +24,8 @@ export default function SignIn() {
   const [resetMode, setResetMode] = useState(() => new URLSearchParams(location.search).has('reset'));
   const [linkSentTo, setLinkSentTo] = useState('');
 
-  if (isAuthenticated) return <Navigate to={destinationFrom(location)} replace />;
+  // Someone signed in can still ask for a link, for example from an expired one
+  if (isAuthenticated && !resetMode) return <Navigate to={destinationFrom(location)} replace />;
 
   const set = (name) => (e) => setValues((v) => ({ ...v, [name]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const goBack = () => navigate(destinationFrom(location), { replace: true });

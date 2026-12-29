@@ -50,14 +50,16 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |
 | `POST /auth/login` | `{ email, password }` | `{ token, user }` |
 | `POST /auth/register` | `{ fullName, email, password }` | `{ token, user }` (omit `token` if email verification is required) |
 | `POST /auth/google` | `{ idToken }` (Google ID token) | `{ token, user }` |
-| `GET /auth/me` | Bearer token | `{ id, fullName, email, admin, avatarUrl? }` |
+| `GET /auth/me` | Bearer token | `{ id, fullName, email, admin, confirmEmail, avatarUrl? }`. `confirmEmail` is true while the customer should confirm their address |
+| `POST /auth/confirm-email` | `{ token }` | 204; the emailed link is `/confirm-email#token=...` |
+| `POST /auth/resend-confirmation` | Bearer token | 202; 400 within a minute of the last link |
 | `POST /auth/forgot-password` | `{ email }` | 202 for any address; 503 if the backend has no mail server |
 | `POST /auth/reset-password` | `{ token, password }` | 204; the emailed link is `/reset-password#token=...` |
 | `GET /products` | `category, q, sort, maxPrice, trending, isNew, limit` | `Product[]` or Spring `Page` |
@@ -67,9 +69,16 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `POST /admin/images` (admin) | multipart form, the photo as `file` | `{ image }`, to save as the product's `image` |
 | `GET /images/{id}` | | the photo |
 | `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp, available` |
-| `POST /orders` | `{ items, shippingAddress, paymentMethod }` | `Order` |
+| `POST /orders` | `{ items, shippingAddress, paymentMethod }`, method `COD` or `ONLINE` | `Order`. An `ONLINE` one is `Awaiting payment` and is cancelled if not paid within 30 minutes |
+| `GET /orders/payment-methods` | | `["COD", "ONLINE"]`, or only `COD` if the backend has no Razorpay keys |
+| `POST /orders/{id}/pay` | | `{ order, checkout }` to open Razorpay's window; `checkout` is null if nothing is left to pay |
+| `POST /orders/{id}/check-payment` | | `Order`, after asking Razorpay whether it's paid |
 | `GET /orders` | | `Order[]` or `Page` |
 | `POST /orders/{id}/cancel` | | `Order`, until it ships |
+| `POST /orders/{id}/return` | `{ items: [{ line, quantity }], reason, details?, upiId? }` | `Order`. Within 7 days of delivery, once per order. `upiId` is needed if it was paid in cash |
+| `PUT /orders/{id}/return/upi` | `{ upiId }` | `Order`. Until the refund of an order paid in cash is sent |
+| `GET /admin/orders/returns` (admin) | `page, size` | like `/admin/orders`, for returns that need something done |
+| `PUT /admin/orders/{id}/return` (admin) | `{ status, note, restock, upiId }` | the updated order. `status` is one of `orderReturn.nextStatuses`; declining needs a `note`, and `Refunded` needs the `upiId` the money was sent to if it was paid in cash |
 | `GET /admin/orders` (admin) | `status, page, size` | `{ content, page, totalPages, totalElements }` |
 | `PUT /admin/orders/{id}/status` (admin) | `{ status }` | the updated order |
 | `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |

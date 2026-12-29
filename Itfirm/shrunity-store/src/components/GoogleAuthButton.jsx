@@ -1,26 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { GOOGLE_CLIENT_ID } from '../config';
+import { loadScript } from '../utils/loadScript';
 
 // Google Identity Services. Google renders its own button; we receive an ID token (JWT)
 // that the Spring Boot backend must verify before issuing its own session token.
 const SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
-let scriptPromise = null;
-
-function loadGoogleScript() {
-  if (window.google?.accounts?.id) return Promise.resolve();
-  if (!scriptPromise) {
-    scriptPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = SCRIPT_SRC;
-      script.async = true;
-      script.defer = true;
-      script.onload = resolve;
-      script.onerror = () => { scriptPromise = null; reject(new Error('Google script failed to load')); };
-      document.head.appendChild(script);
-    });
-  }
-  return scriptPromise;
-}
 
 export default function GoogleAuthButton({ mode = 'signin', onCredential }) {
   const container = useRef(null);
@@ -31,7 +15,7 @@ export default function GoogleAuthButton({ mode = 'signin', onCredential }) {
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID) return undefined;
     let cancelled = false;
-    loadGoogleScript()
+    loadScript(SCRIPT_SRC)
       .then(() => {
         if (cancelled || !container.current) return;
         window.google.accounts.id.initialize({

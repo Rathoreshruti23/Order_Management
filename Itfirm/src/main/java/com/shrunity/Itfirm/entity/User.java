@@ -1,11 +1,13 @@
 package com.shrunity.Itfirm.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 
 @Entity
 @Table(name = "users")
+@DynamicUpdate // write only what changed, so two changes to one account at once don't undo each other
 public class User {
 
     @Id
@@ -31,6 +33,15 @@ public class User {
 
     private Instant resetRequestedAt;
 
+    /** Whether the owner of this address has shown it is theirs. Null for accounts from before this was asked. */
+    private Boolean emailConfirmed;
+
+    /** SHA-256 of the token in the latest confirmation email, or null. */
+    @Column(length = 64, unique = true)
+    private String confirmTokenHash;
+
+    private Instant confirmRequestedAt;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getFullName() { return fullName; }
@@ -48,5 +59,11 @@ public class User {
     public void setResetTokenHash(String resetTokenHash) { this.resetTokenHash = resetTokenHash; }
     public Instant getResetRequestedAt() { return resetRequestedAt; }
     public void setResetRequestedAt(Instant resetRequestedAt) { this.resetRequestedAt = resetRequestedAt; }
+    public boolean isEmailConfirmed() { return Boolean.TRUE.equals(emailConfirmed); }
+    public void setEmailConfirmed(boolean emailConfirmed) { this.emailConfirmed = emailConfirmed; }
+    public String getConfirmTokenHash() { return confirmTokenHash; }
+    public void setConfirmTokenHash(String confirmTokenHash) { this.confirmTokenHash = confirmTokenHash; }
+    public Instant getConfirmRequestedAt() { return confirmRequestedAt; }
+    public void setConfirmRequestedAt(Instant confirmRequestedAt) { this.confirmRequestedAt = confirmRequestedAt; }
 
 }

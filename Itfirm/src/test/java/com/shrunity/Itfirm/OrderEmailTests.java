@@ -56,6 +56,11 @@ class OrderEmailTests {
 		RestAssured.port = port;
 		shopper = signUp("shopper@example.com");
 		admin = signUp("admin@example.com");
+		verify(mailSender, timeout(5000).times(2)).send(any(SimpleMailMessage.class)); // confirm your address
+		clearInvocations(mailSender);
+		User customer = userRepository.findByEmail("shopper@example.com").orElseThrow();
+		customer.setEmailConfirmed(true);
+		userRepository.save(customer);
 		User user = userRepository.findByEmail("admin@example.com").orElseThrow();
 		user.setRole(Role.ROLE_ADMIN);
 		userRepository.save(user);
@@ -137,6 +142,16 @@ class OrderEmailTests {
 		email(3);
 		setStatus(second, "Cancelled", 200);
 		assertSays(email(4), "We're sorry", "#" + second);
+	}
+
+	@Test
+	void unconfirmedAddressGetsNoOrderEmails() {
+		User customer = userRepository.findByEmail("shopper@example.com").orElseThrow();
+		customer.setEmailConfirmed(false);
+		userRepository.save(customer);
+		int id = order(1).then().statusCode(201).extract().path("id");
+		setStatus(id, "Shipped", 200);
+		verify(mailSender, after(500).never()).send(any(SimpleMailMessage.class));
 	}
 
 	@Test
