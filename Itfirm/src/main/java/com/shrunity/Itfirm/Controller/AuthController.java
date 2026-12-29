@@ -2,6 +2,7 @@ package com.shrunity.Itfirm.Controller;
 
 import com.shrunity.Itfirm.DTO.request.ConfirmEmailRequest;
 import com.shrunity.Itfirm.DTO.request.ForgotPasswordRequest;
+import com.shrunity.Itfirm.DTO.request.GoogleSignInRequest;
 import com.shrunity.Itfirm.DTO.request.LoginRequest;
 import com.shrunity.Itfirm.DTO.request.RegisterRequest;
 import com.shrunity.Itfirm.DTO.request.ResetPasswordRequest;
@@ -10,6 +11,7 @@ import com.shrunity.Itfirm.DTO.response.UserResponse;
 import com.shrunity.Itfirm.Repository.UserRepository;
 import com.shrunity.Itfirm.Service.CustomUserDetailsService;
 import com.shrunity.Itfirm.Service.EmailConfirmationService;
+import com.shrunity.Itfirm.Service.GoogleSignInService;
 import com.shrunity.Itfirm.Service.PasswordResetService;
 import com.shrunity.Itfirm.entity.Role;
 import com.shrunity.Itfirm.entity.User;
@@ -42,6 +44,7 @@ import java.util.Map;
         private final CustomUserDetailsService userDetailsService;
         private final PasswordResetService passwordResetService;
         private final EmailConfirmationService emailConfirmationService;
+        private final GoogleSignInService googleSignInService;
 
         @PostMapping("/register")
         public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
@@ -62,11 +65,20 @@ import java.util.Map;
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(req.getEmail(), req.getPassword()));
 
-            UserDetails userDetails = userDetailsService.loadUserByUsername(req.getEmail());
-            String token = jwtUtil.generateToken(userDetails);
-
             User user = userRepository.findByEmail(req.getEmail()).orElseThrow();
-            return ResponseEntity.ok(new AuthResponse(token, describe(user)));
+            return ResponseEntity.ok(startSession(user, false));
+        }
+
+        /** Signs in with the token from the storefront's Google button, and creates the account if there is none. */
+        @PostMapping("/google")
+        public AuthResponse google(@RequestBody GoogleSignInRequest req) {
+            GoogleSignInService.SignIn signIn = googleSignInService.signIn(req.idToken());
+            return startSession(signIn.user(), signIn.passwordRemoved());
+        }
+
+        private AuthResponse startSession(User user, boolean passwordRemoved) {
+            UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+            return new AuthResponse(jwtUtil.generateToken(userDetails), describe(user), passwordRemoved);
         }
 
         // The answer is the same whether or not the account exists
