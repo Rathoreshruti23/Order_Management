@@ -14,6 +14,8 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
 
+    boolean existsByEmail(String email);
+
     Optional<User> findByGoogleId(String googleId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -7,6 +7,7 @@ import com.shrunity.Itfirm.entity.User;
 import com.shrunity.Itfirm.exception.GoogleSignInException;
 import com.shrunity.Itfirm.util.LinkToken;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -28,12 +29,17 @@ public class GoogleSignInService {
     private final EmailConfirmationService emailConfirmationService;
 
     public SignIn signIn(String idToken) {
-        GoogleAccount google = verifier.verify(idToken); // before the transaction: it may have to ask Google
-        SignIn result;
-        try {
-            result = transaction.execute(status -> findOrCreate(google));
-        } catch (DataIntegrityViolationException e) { // the same person signed up twice at the same moment
-            result = transaction.execute(status -> findOrCreate(google));
+        GoogleAccount google = verifier.verify(idToken);
+        SignIn result = null;
+        for (int triesLeft = 2; result == null; triesLeft--) {
+            try {
+                result = transaction.execute(status -> findOrCreate(google));
+            } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
+                // The same person signed up twice at the same moment, or the database cancelled one of two changes
+                if (triesLeft == 0) {
+                    throw e;
+                }
+            }
         }
         if (result.isNew()) {
             emailConfirmationService.sendLink(result.user()); // only if Google can't vouch for the address
@@ -46,9 +52,13 @@ public class GoogleSignInService {
         if (user != null) {
             return new SignIn(enabled(user), false, false);
         }
-        user = userRepository.findByEmailForUpdate(google.email()).orElse(null);
-        if (user == null) {
+        // Locks only an account that exists. Locking a missing one makes MySQL block other new customers.
+        if (!userRepository.existsByEmail(google.email())) {
             return new SignIn(create(google), true, false);
+        }
+        user = userRepository.findByEmailForUpdate(google.email()).orElseThrow();
+        if (google.id().equals(user.getGoogleId())) { // connected by another request a moment ago
+            return new SignIn(enabled(user), false, false);
         }
         // Someone else may have the address by now, or the database may see two different addresses as the same
         if (!google.ownsEmail() || user.getGoogleId() != null || !user.getEmail().equalsIgnoreCase(google.email())) {

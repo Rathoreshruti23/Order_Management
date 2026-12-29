@@ -1,6 +1,7 @@
 package com.shrunity.Itfirm;
 
 import com.shrunity.Itfirm.Repository.UserRepository;
+import com.shrunity.Itfirm.Service.GoogleTokenVerifier;
 import com.shrunity.Itfirm.entity.User;
 import com.sun.net.httpserver.HttpServer;
 import io.jsonwebtoken.Jwts;
@@ -8,6 +9,7 @@ import io.jsonwebtoken.security.Jwks;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,8 +73,15 @@ class GoogleSignInApiTests {
 	private int port;
 	@Autowired
 	private UserRepository userRepository;
+	@Autowired
+	private GoogleTokenVerifier verifier;
 	@MockitoBean
 	private JavaMailSender mailSender;
+
+	@BeforeEach
+	void readKeys() { // the app does this in the background, which may not have happened yet
+		org.springframework.test.util.ReflectionTestUtils.invokeMethod(verifier, "refreshKeys");
+	}
 
 	@AfterEach
 	void cleanUp() {
@@ -225,10 +234,22 @@ class GoogleSignInApiTests {
 
 	@Test
 	void signingUpTwiceAtOnceMakesOneAccount() throws Exception {
+		signInTogether(false);
+	}
+
+	@Test
+	void connectingAnAccountTwiceAtOnceWorksBothTimes() throws Exception {
+		signInTogether(true);
+	}
+
+	private void signInTogether(boolean accountExists) throws Exception {
 		ExecutorService browser = Executors.newFixedThreadPool(4);
 		try {
 			for (int round = 1; round <= 5; round++) { // it depends on timing, so try a few times
 				String id = "r" + round;
+				if (accountExists) {
+					register(id + "@gmail.com", true);
+				}
 				CyclicBarrier together = new CyclicBarrier(4);
 				List<Future<Integer>> requests = IntStream.range(0, 4).mapToObj(i -> browser.submit(() -> {
 					together.await();

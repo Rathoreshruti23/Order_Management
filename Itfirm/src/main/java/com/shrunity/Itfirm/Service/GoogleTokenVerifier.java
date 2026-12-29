@@ -11,6 +11,7 @@ import io.jsonwebtoken.security.Jwks;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -20,6 +21,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 /** Checks that a token from the storefront's Google button really comes from Google, and is meant for our shop. */
 @Component
@@ -33,16 +35,13 @@ public class GoogleTokenVerifier {
     }
 
     private static final Set<String> ISSUERS = Set.of("https://accounts.google.com", "accounts.google.com");
-    private static final Duration KEYS_LIFETIME = Duration.ofHours(6);
-    // Stops made-up tokens from making us ask Google over and over
-    private static final Duration MIN_WAIT = Duration.ofSeconds(10);
+    private static final Duration KEYS_LIFETIME = Duration.ofHours(1);
 
     private final RestClient http;
     private final String clientId;
 
-    private Map<String, Key> keys = Map.of();
-    private Instant fetchedAt = Instant.MIN;
-    private Instant triedAt = Instant.MIN;
+    private volatile Map<String, Key> keys = Map.of();
+    private Instant fetchedAt; // used by refreshKeys only
 
     public GoogleTokenVerifier(RestClient.Builder builder,
                                @Value("${app.google.client-id:}") String clientId,
@@ -84,32 +83,34 @@ public class GoogleTokenVerifier {
         return new GoogleSignInException("We couldn't check your Google sign-in. Please try again.");
     }
 
-    /** Google changes its keys every few weeks. Null, and so refused, if it isn't one of them. */
-    private synchronized Key keyFor(Header header) {
-        Object id = header.get("kid");
-        Instant now = Instant.now();
-        if ((!keys.containsKey(id) || fetchedAt.isBefore(now.minus(KEYS_LIFETIME)))
-                && triedAt.isBefore(now.minus(MIN_WAIT))) {
-            triedAt = now;
-            try {
-                Map<String, Key> latest = new HashMap<>();
-                for (Jwk<?> key : Jwks.setParser().build().parse(http.get().retrieve().body(String.class))
-                        .getKeys()) {
-                    latest.put(key.getId(), key.toKey());
-                }
-                keys = latest;
-                fetchedAt = now;
-            } catch (RuntimeException e) {
-                if (keys.isEmpty()) {
-                    throw new GoogleUnavailableException("Couldn't read Google's keys", e);
-                }
-                LoggerFactory.getLogger(GoogleTokenVerifier.class)
-                        .warn("Couldn't read Google's keys, so using the ones from {}", fetchedAt, e);
+    /** Null, and so refused, if it isn't one of Google's keys. */
+    private Key keyFor(Header header) {
+        Map<String, Key> known = keys;
+        if (known.isEmpty()) {
+            throw new GoogleUnavailableException("Google's keys haven't been read yet", null);
+        }
+        return known.get(header.get("kid"));
+    }
+
+    /**
+     * Google announces new keys well before it uses them. Read in the background, so that customers never wait for
+     * Google: enough of them waiting would stop the whole shop.
+     */
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
+    void refreshKeys() {
+        if (clientId.isEmpty() || (!keys.isEmpty() && fetchedAt.isAfter(Instant.now().minus(KEYS_LIFETIME)))) {
+            return;
+        }
+        try {
+            Map<String, Key> latest = new HashMap<>();
+            for (Jwk<?> key : Jwks.setParser().build().parse(http.get().retrieve().body(String.class)).getKeys()) {
+                latest.put(key.getId(), key.toKey());
             }
+            keys = latest;
+            fetchedAt = Instant.now();
+        } catch (RuntimeException e) {
+            LoggerFactory.getLogger(GoogleTokenVerifier.class).error("Couldn't read Google's keys, trying again in a "
+                    + "minute. Google sign-in {}: {}", keys.isEmpty() ? "is off until then" : "still works", e.toString());
         }
-        if (keys.isEmpty()) {
-            throw new GoogleUnavailableException("Couldn't read Google's keys a moment ago", null);
-        }
-        return keys.get(id);
     }
 }
