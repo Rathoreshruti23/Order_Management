@@ -46,7 +46,8 @@ public class GlobalExceptionHandler { //makes this class a global error handler.
     }
 
     @ExceptionHandler({InvalidOrderException.class, InvalidProductException.class, InvalidPasswordResetException.class,
-            InvalidImageException.class, InvalidEmailConfirmationException.class, GoogleSignInException.class})
+            InvalidImageException.class, InvalidEmailConfirmationException.class, GoogleSignInException.class,
+            InvalidNewsletterException.class})
     public ResponseEntity<Map<String, String>> handleInvalidRequest(RuntimeException ex) {
         Map<String, String> error = new HashMap<>();
         error.put("error", ex.getMessage());
@@ -58,6 +59,11 @@ public class GlobalExceptionHandler { //makes this class a global error handler.
         LoggerFactory.getLogger(GlobalExceptionHandler.class).error("Razorpay call failed", ex);
         return new ResponseEntity<>(Map.of("error", "We couldn't reach the payment service. Please try again in a minute."),
                 HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @ExceptionHandler(EmailsOffException.class)
+    public ResponseEntity<Map<String, String>> handleEmailsOff(EmailsOffException ex) {
+        return new ResponseEntity<>(Map.of("error", ex.getMessage()), HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     @ExceptionHandler(GoogleUnavailableException.class)

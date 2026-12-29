@@ -50,7 +50,7 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/orders` and the admin calls. The other calls below are not built yet.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/orders`, `/newsletter` and the admin calls. The other calls below are not built yet.
 
 | Call | Request | Response |
 | --- | --- | --- |
@@ -82,7 +82,12 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `GET /admin/orders` (admin) | `status, page, size` | `{ content, page, totalPages, totalElements }` |
 | `PUT /admin/orders/{id}/status` (admin) | `{ status }` | the updated order |
 | `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |
-| `POST /newsletter/subscribe` | `{ email }` | 2xx |
+| `POST /newsletter/subscribe` | `{ email }` | 202, whether or not the address is on the list; the emailed link is `/newsletter/confirm#token=...` |
+| `POST /newsletter/confirm` | `{ token }` | 204 |
+| `POST /newsletter/unsubscribe` | `{ token }` | 204; the link in each newsletter is `/newsletter/unsubscribe#token=...` |
+| `GET /admin/newsletters` (admin) | | `{ subscribers, available, newsletters: [{ id, subject, text, createdAt, finishedAt, sent, failed }] }`, the latest 20 |
+| `POST /admin/newsletters` (admin) | `{ subject, text }` | 202 and the newsletter, which is then sent in the background |
+| `POST /admin/newsletters/test` (admin) | `{ subject, text }` | 202; emails it to the signed-in admin only |
 
 `Product`: `{ id, name, category, price, salePrice, rating, reviewCount, sizes[], colors[{name,hex}], image, description, tags[], trending, isNew, stock }`. `stock` is `[{ size, color, quantity }]`, or `null` when it isn't tracked and the product never sells out.
 

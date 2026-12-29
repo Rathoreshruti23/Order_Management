@@ -32,7 +32,10 @@ export default function Newsletter() {
           <p className="mt-3 max-w-md text-ink-soft">Join the list for early access to new collections and sale days. One email a week, unsubscribe any time.</p>
         </div>
         {state === 'done' ? (
-          <p className="rounded-2xl bg-white p-6 text-lg" role="status">You're on the list. Watch your inbox for the next drop.</p>
+          <div className="rounded-2xl bg-white p-6" role="status">
+            <p className="text-lg">Almost there. Open the link we&apos;ve emailed to <span className="break-words font-medium">{email.trim()}</span> to join.</p>
+            <p className="mt-2 text-sm text-ink-soft">Nothing yet? Check your spam folder. If you&apos;re already on the list, we won&apos;t send another link.</p>
+          </div>
         ) : (
           <form onSubmit={submit} noValidate className="flex flex-col gap-3 sm:flex-row sm:items-start">
             <Field label="Email address" type="email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={error} placeholder="you@example.com" className="flex-1" />

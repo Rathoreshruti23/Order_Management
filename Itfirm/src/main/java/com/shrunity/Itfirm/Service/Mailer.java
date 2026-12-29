@@ -34,7 +34,7 @@ public class Mailer {
         this.storefrontUrl = storefrontUrl.trim().replaceAll("/+$", "");
         this.logInstead = logInstead;
         if (!isAvailable()) {
-            log.warn("Emails are off, so password reset and order emails won't work: "
+            log.warn("Emails are off, so password reset, order emails and the newsletter won't work: "
                     + "set SPRING_MAIL_HOST, MAIL_FROM and STOREFRONT_URL to turn them on.");
         }
     }
@@ -57,14 +57,17 @@ public class Mailer {
         send(to, subject, text);
     }
 
-    /** Waits for the mail server, so call it in the background. Failures are logged, not thrown or retried. */
-    public void send(String to, String subject, String text) {
+    /**
+     * Waits for the mail server, so call it in the background. Failures are logged, not thrown or retried.
+     * Returns whether the mail server took it.
+     */
+    public boolean send(String to, String subject, String text) {
         if (!isAvailable()) {
-            return;
+            return false;
         }
         if (!canSend()) {
             log.info("No mail server is set. Email to {}: {}\n{}", to, subject, text);
-            return;
+            return true;
         }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
@@ -73,8 +76,10 @@ public class Mailer {
         message.setText(text);
         try {
             mailSender.send(message);
+            return true;
         } catch (MailException e) {
             log.error("Couldn't send the email \"{}\"", subject, e);
+            return false;
         }
     }
 }
