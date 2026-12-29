@@ -84,7 +84,7 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |
 | `POST /newsletter/subscribe` | `{ email }` | 202, whether or not the address is on the list; the emailed link is `/newsletter/confirm#token=...` |
 | `POST /newsletter/confirm` | `{ token }` | 204 |
-| `POST /newsletter/unsubscribe` | `{ token }` | 204; the link in each newsletter is `/newsletter/unsubscribe#token=...` |
+| `POST /newsletter/unsubscribe` | `{ token }` | 204, or 400 if the link matches nobody; the link in each newsletter is `/newsletter/unsubscribe#token=...` |
 | `GET /admin/newsletters` (admin) | | `{ subscribers, available, newsletters: [{ id, subject, text, createdAt, finishedAt, sent, failed }] }`, the latest 20 |
 | `POST /admin/newsletters` (admin) | `{ subject, text }` | 202 and the newsletter, which is then sent in the background |
 | `POST /admin/newsletters/test` (admin) | `{ subject, text }` | 202; emails it to the signed-in admin only |

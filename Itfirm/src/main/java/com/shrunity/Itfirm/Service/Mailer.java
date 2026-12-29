@@ -1,16 +1,21 @@
 package com.shrunity.Itfirm.Service;
 
+import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.mail.MailException;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+
+import java.io.IOException;
 
 /** Sends plain text emails. Without a mail server they are printed in the console in dev, and dropped elsewhere. */
 @Component
@@ -47,6 +52,9 @@ public class Mailer {
         return mailSender != null && !from.isEmpty();
     }
 
+    /** UNCLEAR: the connection broke or timed out while sending, so it may have arrived. */
+    public enum Result { SENT, FAILED, UNCLEAR }
+
     /** A link to a page of the storefront; path starts with a slash. */
     public String link(String path) {
         return storefrontUrl + path;
@@ -59,15 +67,14 @@ public class Mailer {
 
     /**
      * Waits for the mail server, so call it in the background. Failures are logged, not thrown or retried.
-     * Returns whether the mail server took it.
      */
-    public boolean send(String to, String subject, String text) {
+    public Result send(String to, String subject, String text) {
         if (!isAvailable()) {
-            return false;
+            return Result.FAILED;
         }
         if (!canSend()) {
             log.info("No mail server is set. Email to {}: {}\n{}", to, subject, text);
-            return true;
+            return Result.SENT;
         }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
@@ -76,10 +83,27 @@ public class Mailer {
         message.setText(text);
         try {
             mailSender.send(message);
-            return true;
+            return Result.SENT;
         } catch (MailException e) {
             log.error("Couldn't send the email \"{}\"", subject, e);
-            return false;
+            return resultOf(e);
         }
+    }
+
+    private static Result resultOf(MailException e) {
+        if (!(e instanceof MailSendException sending)) {
+            return Result.FAILED;
+        }
+        if (sending.getFailedMessages().isEmpty() && sending.getCause() != null) {
+            return Result.SENT; // only disconnecting failed
+        }
+        return sending.getFailedMessages().values().stream()
+                // The same exception as the cause means that it couldn't connect
+                .anyMatch(failure -> failure != sending.getCause() && hasNoAnswer(failure)) ? Result.UNCLEAR : Result.FAILED;
+    }
+
+    private static boolean hasNoAnswer(Exception e) {
+        return NestedExceptionUtils.getMostSpecificCause(e) instanceof IOException // timed out
+                || e instanceof SMTPSendFailedException failed && failed.getReturnCode() == -1; // disconnected
     }
 }

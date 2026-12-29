@@ -24,9 +24,13 @@ public class Subscriber {
     @Column(nullable = false, unique = true)
     private String email;
 
-    /** In every link we email them. Not hashed, because each newsletter needs it, and it only joins or leaves the list. */
+    /** In the unsubscribe link of every newsletter. The same if they leave and join again, so that old links keep working. */
     @Column(nullable = false, unique = true, length = 64)
     private String token;
+
+    /** In the link to confirm. Not in newsletters, which people forward. */
+    @Column(length = 64)
+    private String confirmToken;
 
     /** Newsletters go only to people who opened the link in our email, so nobody can sign up someone else. */
     @Column(nullable = false)
@@ -36,6 +40,10 @@ public class Subscriber {
     @Column(nullable = false)
     private Instant requestedAt;
 
+    /** How many links to confirm we've emailed them. */
+    @Column(nullable = false)
+    private int linksSent;
+
     /** The latest newsletter they don't need any more: they got it, or it's from before they joined. */
     @Column(nullable = false)
     private long lastNewsletterId;
@@ -43,9 +51,11 @@ public class Subscriber {
     /** When sending to them last failed, or null. */
     private Instant failedAt;
 
-    public Subscriber(String email, String token, Instant requestedAt) {
+    public Subscriber(String email, String token, String confirmToken, Instant requestedAt) {
         this.email = email;
         this.token = token;
+        this.confirmToken = confirmToken;
+        this.linksSent = 1;
         this.requestedAt = requestedAt;
     }
 }

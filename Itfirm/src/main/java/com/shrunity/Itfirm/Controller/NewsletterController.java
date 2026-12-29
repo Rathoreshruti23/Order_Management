@@ -29,7 +29,8 @@ public class NewsletterController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void subscribe(@RequestBody SubscribeRequest request) {
         String email = request.email() == null ? "" : request.email().strip().toLowerCase(Locale.ROOT);
-        if (email.length() > 255 || !email.matches("[^\\s@,;<>\"]+@[^\\s@,;<>\"]+\\.[^\\s@,;<>\"]{2,}")) {
+        // Only plain letters: MySQL finds asha@example.com when asked for asha@exämple.com
+        if (email.length() > 255 || !email.matches("[!-~&&[^@,;<>\"]]+@[!-~&&[^@,;<>\"]]+\\.[!-~&&[^@,;<>\"]]{2,}")) {
             throw new InvalidNewsletterException("Enter a valid email address, like name@example.com.");
         }
         if (!mailer.isAvailable()) {

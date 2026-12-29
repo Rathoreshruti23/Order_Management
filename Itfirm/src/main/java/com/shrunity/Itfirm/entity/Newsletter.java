@@ -28,13 +28,16 @@ public class Newsletter {
     @Column(nullable = false)
     private Instant createdAt;
 
+    /** When someone last got it, or null. */
+    private Instant lastSentAt;
+
     /** Null while it is being sent. */
     private Instant finishedAt;
 
     @Column(nullable = false)
     private int sent;
 
-    /** How many people it never reached. */
+    /** How many people may not have got it. */
     @Column(nullable = false)
     private int failed;
 

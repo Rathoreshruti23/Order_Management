@@ -92,7 +92,7 @@ export default function AdminNewsletter() {
                   <p className="mt-2 whitespace-pre-wrap break-words text-sm">{n.text}</p>
                 </details>
                 <p className="mt-1 text-sm text-ink-soft">
-                  {new Date(n.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}, {n.finishedAt ? `sent to ${people(n.sent)}` : `sending: ${n.sent} sent so far`}{n.failed > 0 && `, couldn't reach ${n.failed}`}
+                  {new Date(n.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}, {n.finishedAt ? `sent to ${people(n.sent)}` : `sending: ${n.sent} sent so far`}{n.failed > 0 && `, ${people(n.failed)} may not have got it`}
                 </p>
               </li>
             ))}

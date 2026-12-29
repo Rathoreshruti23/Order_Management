@@ -21,15 +21,20 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NewsletterService {
 
-    private static final Duration WAIT_AFTER_FAILURE = Duration.ofMinutes(10);
-    private static final Duration GIVE_UP_AFTER = Duration.ofDays(1);
+    private static final Duration WAIT_AFTER_FAILURE = Duration.ofHours(1);
+    // Without anyone getting it. More than a day, because daily limits of email providers can stop us that long
+    private static final Duration GIVE_UP_AFTER = Duration.ofDays(2);
     private static final int BATCH = 100;
     // So many in a row mean that the mail server is down or our daily limit is reached, not that an address is wrong
     private static final int MAX_FAILURES = 3;
+    private static final Duration PAUSE = Duration.ofMinutes(10);
 
     private final NewsletterRepository newsletterRepository;
     private final SubscriberRepository subscriberRepository;
     private final Mailer mailer;
+
+    /** Not before this, because the mail server had trouble. */
+    private volatile Instant pausedUntil = Instant.MIN;
 
     public NewslettersResponse list() {
         return new NewslettersResponse(subscriberRepository.countByConfirmedTrue(), mailer.isAvailable(),
@@ -89,35 +94,47 @@ public class NewsletterService {
         if (!mailer.isAvailable()) {
             return;
         }
+        long earlierId = 0; // the newsletter before it, if that isn't finished
         for (Newsletter newsletter : newsletterRepository.findByFinishedAtIsNullOrderById()) {
-            sendToAll(newsletter);
-            int waiting = subscriberRepository.countWaiting(newsletter.getId());
-            if (waiting == 0 || newsletter.getCreatedAt().plus(GIVE_UP_AFTER).isBefore(Instant.now())) {
-                newsletterRepository.finish(newsletter.getId(), Instant.now(), waiting);
+            Long id = newsletter.getId();
+            if (Instant.now().isAfter(pausedUntil)) {
+                sendToAll(newsletter, earlierId);
+            }
+            int waiting = subscriberRepository.countWaiting(id);
+            if (waiting == 0 || (earlierId == 0 && newsletterRepository.isStuck(id, Instant.now().minus(GIVE_UP_AFTER)))) {
+                newsletterRepository.finish(id, Instant.now(), waiting);
+            } else {
+                earlierId = id;
             }
         }
     }
 
-    private void sendToAll(Newsletter newsletter) {
+    private void sendToAll(Newsletter newsletter, long earlierId) {
+        Long id = newsletter.getId();
         int failuresInARow = 0;
         List<Subscriber> batch;
         do {
-            batch = subscriberRepository.findWaiting(newsletter.getId(), Instant.now().minus(WAIT_AFTER_FAILURE),
-                    Limit.of(BATCH));
+            batch = subscriberRepository.findWaiting(id, earlierId, Instant.now().minus(WAIT_AFTER_FAILURE), Limit.of(BATCH));
             for (Subscriber subscriber : batch) {
                 // Noted before sending: if the server stops in between, one person misses it instead of getting it twice
-                if (subscriberRepository.startSending(subscriber.getId(), newsletter.getId()) == 0) {
+                if (subscriberRepository.startSending(subscriber.getId(), id) == 0) {
                     continue;
                 }
-                if (mailer.send(subscriber.getEmail(), newsletter.getSubject(),
-                        write(newsletter, mailer.link("/newsletter/unsubscribe#token=" + subscriber.getToken())))) {
-                    newsletterRepository.countSent(newsletter.getId());
+                Mailer.Result result = mailer.send(subscriber.getEmail(), newsletter.getSubject(),
+                        write(newsletter, mailer.link("/newsletter/unsubscribe#token=" + subscriber.getToken())));
+                if (result == Mailer.Result.SENT) {
+                    newsletterRepository.countSent(id, Instant.now());
                     failuresInARow = 0;
-                } else {
+                    continue;
+                }
+                if (result == Mailer.Result.FAILED) {
                     subscriberRepository.sendingFailed(subscriber.getId(), subscriber.getLastNewsletterId(), Instant.now());
-                    if (++failuresInARow == MAX_FAILURES) {
-                        return;
-                    }
+                } else {
+                    newsletterRepository.countFailed(id); // trying again could send it twice
+                }
+                if (++failuresInARow == MAX_FAILURES) {
+                    pausedUntil = Instant.now().plus(PAUSE);
+                    return;
                 }
             }
         } while (!batch.isEmpty());

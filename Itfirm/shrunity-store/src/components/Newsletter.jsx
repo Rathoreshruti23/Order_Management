@@ -34,7 +34,7 @@ export default function Newsletter() {
         {state === 'done' ? (
           <div className="rounded-2xl bg-white p-6" role="status">
             <p className="text-lg">Almost there. Open the link we&apos;ve emailed to <span className="break-words font-medium">{email.trim()}</span> to join.</p>
-            <p className="mt-2 text-sm text-ink-soft">Nothing yet? Check your spam folder. If you&apos;re already on the list, we won&apos;t send another link.</p>
+            <p className="mt-2 text-sm text-ink-soft">Nothing yet? Check your spam folder. We send at most one link a day, and none if you&apos;re already on the list.</p>
           </div>
         ) : (
           <form onSubmit={submit} noValidate className="flex flex-col gap-3 sm:flex-row sm:items-start">

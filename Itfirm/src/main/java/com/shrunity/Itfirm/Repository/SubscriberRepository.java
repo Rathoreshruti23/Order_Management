@@ -15,31 +15,41 @@ public interface SubscriberRepository extends JpaRepository<Subscriber, Long> {
 
     Optional<Subscriber> findByEmail(String email);
 
-    Optional<Subscriber> findByToken(String token);
+    Optional<Subscriber> findByConfirmToken(String confirmToken);
 
     long countByConfirmedTrue();
 
-    /** Notes that we email the link again, or returns 0 if they confirmed or the last one is newer than notAfter. */
+    /**
+     * Notes that we email the link again, or returns 0 if they confirmed, the last one is newer than notAfter,
+     * or they've had maxLinks.
+     */
     @Transactional
     @Modifying
-    @Query("update Subscriber s set s.requestedAt = :now where s.email = :email and s.confirmed = false"
-            + " and s.requestedAt <= :notAfter")
-    int askAgain(String email, Instant now, Instant notAfter);
+    @Query("update Subscriber s set s.requestedAt = :now, s.linksSent = s.linksSent + 1 where s.email = :email and s.confirmed = false"
+            + " and s.requestedAt <= :notAfter and s.linksSent < :maxLinks")
+    int askAgain(String email, Instant now, Instant notAfter, int maxLinks);
+
+    /** Lets them ask again, because the link didn't leave our server. */
+    @Transactional
+    @Modifying
+    @Query("update Subscriber s set s.requestedAt = :requestedAt, s.linksSent = s.linksSent - 1 where s.id = :id"
+            + " and s.confirmed = false")
+    void linkFailed(Long id, Instant requestedAt);
 
     @Transactional
     @Modifying
     @Query("delete from Subscriber s where s.token = :token")
-    void unsubscribe(String token);
+    int unsubscribe(String token);
 
     @Transactional
     @Modifying
     @Query("delete from Subscriber s where s.confirmed = false and s.requestedAt < :before")
     void deleteUnconfirmed(Instant before);
 
-    /** Who still has to get a newsletter, without those it failed for just now. */
+    /** Who still has to get a newsletter, without those it failed for just now or who first need an earlier one. */
     @Query("select s from Subscriber s where s.confirmed = true and s.lastNewsletterId < :newsletterId"
-            + " and (s.failedAt is null or s.failedAt < :failedBefore) order by s.failedAt, s.id")
-    List<Subscriber> findWaiting(Long newsletterId, Instant failedBefore, Limit limit);
+            + " and s.lastNewsletterId >= :earlierId and (s.failedAt is null or s.failedAt < :failedBefore) order by s.failedAt, s.id")
+    List<Subscriber> findWaiting(Long newsletterId, long earlierId, Instant failedBefore, Limit limit);
 
     @Query("select count(s) from Subscriber s where s.confirmed = true and s.lastNewsletterId < :newsletterId")
     int countWaiting(Long newsletterId);
