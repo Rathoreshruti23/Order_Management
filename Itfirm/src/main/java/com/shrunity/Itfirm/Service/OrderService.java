@@ -8,22 +8,22 @@ import com.shrunity.Itfirm.DTO.response.PageResponse;
 import com.shrunity.Itfirm.Repository.OrderRepository;
 import com.shrunity.Itfirm.Repository.ProductRepository;
 import com.shrunity.Itfirm.Service.OrderEmails.News;
-import com.shrunity.Itfirm.Service.OrderEmails.OrderChanged;
 import com.shrunity.Itfirm.entity.CustomerOrder;
 import com.shrunity.Itfirm.entity.OrderItem;
 import com.shrunity.Itfirm.entity.OrderStatus;
+import com.shrunity.Itfirm.entity.PaymentStatus;
 import com.shrunity.Itfirm.entity.Product;
 import com.shrunity.Itfirm.entity.User;
 import com.shrunity.Itfirm.exception.InvalidOrderException;
 import com.shrunity.Itfirm.exception.OrderNotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.List;
 
 @Service
@@ -34,15 +34,28 @@ public class OrderService {
     // Keep in step with shrunity-store/src/config.js, which shows these to the customer
     private static final int FREE_SHIPPING_THRESHOLD = 1999;
     private static final int SHIPPING_FEE = 99;
+    private static final String ONLINE = "ONLINE";
 
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
     private final CartService cartService;
     private final StockService stockService;
-    private final ApplicationEventPublisher events;
+    private final OrderAnnouncer announcer;
+    private final RazorpayClient razorpay;
 
-    /** Places the order at our own prices and empties the user's saved cart. */
+    /** COD, and ONLINE if Razorpay is set up. */
+    public List<String> paymentMethods() {
+        return razorpay.isAvailable() ? List.of("COD", ONLINE) : List.of("COD");
+    }
+
+    /**
+     * Places the order at our own prices and empties the user's saved cart. An online order holds its items while
+     * it waits for the payment, see PaymentService.
+     */
     public OrderResponse place(User user, OrderRequest request) {
+        if (!paymentMethods().contains(request.paymentMethod())) {
+            throw new InvalidOrderException("Online payment isn't available right now. Choose cash on delivery.");
+        }
         List<OrderItem> items = request.items().stream().map(this::toOrderItem).toList();
         stockService.take(items);
         int subtotal = items.stream().mapToInt(i -> i.getPrice() * i.getQuantity()).sum();
@@ -55,10 +68,19 @@ public class OrderService {
         order.getItems().addAll(items);
         order.setShippingFee(shippingFee);
         order.setTotal(subtotal + shippingFee);
+        boolean online = ONLINE.equals(request.paymentMethod());
+        if (online) {
+            order.setStatus(OrderStatus.AWAITING_PAYMENT);
+            order.setPaymentStatus(PaymentStatus.UNPAID);
+            order.setPaymentCheckAt(order.getCreatedAt().plus(Duration.ofMinutes(1)));
+        }
         orderRepository.save(order);
 
         cartService.clear(user.getId());
-        return announce(News.PLACED, order);
+        if (!online) {
+            announcer.announce(News.PLACED, order);
+        }
+        return OrderResponse.from(order);
     }
 
     @Transactional(readOnly = true)
@@ -68,17 +90,18 @@ public class OrderService {
 
     /** Customers can cancel their own order until it ships. */
     public OrderResponse cancel(User user, Long orderId) {
-        CustomerOrder order = findForUpdate(orderId);
-        if (!order.getUser().getId().equals(user.getId())) {
-            throw notFound(); // don't reveal that someone else's order exists
-        }
-        if (!OrderStatus.PLACED.equals(order.getStatus())) {
+        CustomerOrder order = findOwnForUpdate(user, orderId);
+        if (!OrderStatus.cancellableByCustomer(order.getStatus())) {
             throw new InvalidOrderException("This order can't be cancelled any more. Its status is "
                     + order.getStatus() + ".");
         }
-        order.setStatus(OrderStatus.CANCELLED);
+        boolean announced = OrderStatus.PLACED.equals(order.getStatus()); // an unpaid order never was
+        order.cancel();
         stockService.putBack(order.getItems());
-        return announce(News.CANCELLED_BY_CUSTOMER, order);
+        if (announced) {
+            announcer.announce(News.CANCELLED_BY_CUSTOMER, order);
+        }
+        return OrderResponse.from(order);
     }
 
     /** Every customer's orders, newest first, optionally with one status only. For admins. */
@@ -102,22 +125,25 @@ public class OrderService {
         if (OrderStatus.CANCELLED.equals(status) && OrderStatus.PLACED.equals(order.getStatus())) {
             stockService.putBack(order.getItems());
         }
-        order.setStatus(status);
-        if (OrderStatus.SHIPPED.equals(status)) {
-            announce(News.SHIPPED, order);
-        } else if (OrderStatus.CANCELLED.equals(status)) {
-            announce(News.CANCELLED_BY_SHOP, order);
+        if (OrderStatus.CANCELLED.equals(status)) {
+            order.cancel();
+            announcer.announce(News.CANCELLED_BY_SHOP, order);
+        } else {
+            order.setStatus(status);
+            if (OrderStatus.SHIPPED.equals(status)) {
+                announcer.announce(News.SHIPPED, order);
+            }
         }
         return AdminOrderResponse.from(order);
     }
 
-    /** Has the customer emailed once this change is saved, if they have confirmed their address. */
-    private OrderResponse announce(News news, CustomerOrder order) {
-        OrderResponse response = OrderResponse.from(order);
-        if (order.getUser().isEmailConfirmed()) {
-            events.publishEvent(new OrderChanged(news, order.getUser().getEmail(), response));
+    /** The customer's own order, locked. */
+    CustomerOrder findOwnForUpdate(User user, Long orderId) {
+        CustomerOrder order = findForUpdate(orderId);
+        if (!order.getUser().getId().equals(user.getId())) {
+            throw notFound(); // don't reveal that someone else's order exists
         }
-        return response;
+        return order;
     }
 
     private CustomerOrder findForUpdate(Long orderId) {

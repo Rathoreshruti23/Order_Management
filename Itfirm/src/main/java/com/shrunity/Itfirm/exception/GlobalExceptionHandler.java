@@ -1,6 +1,7 @@
 package com.shrunity.Itfirm.exception;
 
 
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -50,6 +51,13 @@ public class GlobalExceptionHandler { //makes this class a global error handler.
         Map<String, String> error = new HashMap<>();
         error.put("error", ex.getMessage());
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(PaymentServiceException.class)
+    public ResponseEntity<Map<String, String>> handlePaymentService(PaymentServiceException ex) {
+        LoggerFactory.getLogger(GlobalExceptionHandler.class).error("Razorpay call failed", ex);
+        return new ResponseEntity<>(Map.of("error", "We couldn't reach the payment service. Please try again in a minute."),
+                HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

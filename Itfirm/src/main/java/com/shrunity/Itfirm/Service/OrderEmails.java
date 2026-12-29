@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderEmails {
 
-    public enum News { PLACED, SHIPPED, CANCELLED_BY_CUSTOMER, CANCELLED_BY_SHOP }
+    public enum News { PLACED, SHIPPED, CANCELLED_BY_CUSTOMER, CANCELLED_BY_SHOP, PAID_TOO_LATE }
 
     /** Published when an order changes; order is a copy made at that moment. */
     public record OrderChanged(News news, String email, OrderResponse order) {
@@ -46,11 +46,15 @@ public class OrderEmails {
             case CANCELLED_BY_CUSTOMER -> send(event, "Your order " + number + " is cancelled", """
                     We've cancelled your order %s, as you asked.%s
 
-                    See your orders:""".formatted(number, nothingToPay(order)));
+                    See your orders:""".formatted(number, moneyAfterCancelling(order)));
             case CANCELLED_BY_SHOP -> send(event, "Your order " + number + " is cancelled", """
                     We're sorry, your order %s has been cancelled.%s
 
-                    See your orders:""".formatted(number, nothingToPay(order)));
+                    See your orders:""".formatted(number, moneyAfterCancelling(order)));
+            case PAID_TOO_LATE -> send(event, "We're refunding your payment for order " + number, """
+                    Your payment for order %s reached us after the order was cancelled, so we won't send it.%s
+
+                    See your orders:""".formatted(number, moneyAfterCancelling(order)));
         }
     }
 
@@ -73,7 +77,7 @@ public class OrderEmails {
                 %s
                 %s, %s %s""".formatted(order.id(), items,
                 order.shippingFee() == 0 ? "free" : rupees(order.shippingFee()),
-                rupees(order.total()), cash(order) ? " (cash on delivery)" : "",
+                rupees(order.total()), cash(order) ? " (cash on delivery)" : " (paid online)",
                 a.getFullName(), a.getLine1(), a.getCity(), a.getState(), a.getPincode());
     }
 
@@ -86,8 +90,9 @@ public class OrderEmails {
         return "COD".equals(order.paymentMethod());
     }
 
-    private static String nothingToPay(OrderResponse order) {
-        return cash(order) ? " You don't need to pay anything." : "";
+    private static String moneyAfterCancelling(OrderResponse order) {
+        return cash(order) ? " You don't need to pay anything."
+                : " We'll refund " + rupees(order.total()) + " to the way you paid. That usually takes 5 to 7 working days.";
     }
 
     // Grouped the Indian way, like the storefront: 1,00,000

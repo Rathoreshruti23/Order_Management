@@ -10,12 +10,13 @@ import java.util.List;
 
 /** An order as an admin sees it: with the customer, and the statuses it can move to. */
 public record AdminOrderResponse(Long id, Instant createdAt, String status, List<String> nextStatuses,
-                                 String customerEmail, String paymentMethod, ShippingAddress shippingAddress,
+                                 String customerEmail, String paymentMethod, String paymentStatus,
+                                 ShippingAddress shippingAddress,
                                  List<OrderItem> items, int shippingFee, int total) {
 
     public static AdminOrderResponse from(CustomerOrder o) {
         return new AdminOrderResponse(o.getId(), o.getCreatedAt(), o.getStatus(), OrderStatus.next(o.getStatus()),
-                o.getUser().getEmail(), o.getPaymentMethod(), o.getShippingAddress(),
+                o.getUser().getEmail(), o.getPaymentMethod(), o.getPaymentStatus(), o.getShippingAddress(),
                 List.copyOf(o.getItems()), o.getShippingFee(), o.getTotal());
     }
 }

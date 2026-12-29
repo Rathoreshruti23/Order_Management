@@ -9,6 +9,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
@@ -17,15 +18,18 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.BatchSize;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "orders")
+@Table(name = "orders", indexes = @Index(name = "idx_orders_payment_check_at", columnList = "paymentCheckAt"))
 @Getter
 @Setter
 public class CustomerOrder {
+
+    private static final Duration TIME_TO_PAY = Duration.ofMinutes(30);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -60,4 +64,31 @@ public class CustomerOrder {
 
     @Column(nullable = false)
     private int total;
+
+    /** See PaymentStatus. Null for cash on delivery. */
+    @Column(length = 20)
+    private String paymentStatus;
+
+    @Column(length = 40, unique = true)
+    private String razorpayOrderId;
+
+    @Column(length = 40)
+    private String razorpayPaymentId;
+
+    /** When PaymentJob should next look at this order, or null if its payment is settled. */
+    private Instant paymentCheckAt;
+
+    /** How long the customer has to pay online. The items are held for them until then. */
+    public Instant payBefore() {
+        return createdAt.plus(TIME_TO_PAY);
+    }
+
+    /** Cancels the order. If it was paid online, PaymentJob then sends the money back. */
+    public void cancel() {
+        status = OrderStatus.CANCELLED;
+        if (PaymentStatus.PAID.equals(paymentStatus)) {
+            paymentStatus = PaymentStatus.REFUND_DUE;
+            paymentCheckAt = Instant.now();
+        }
+    }
 }

@@ -2,8 +2,10 @@ package com.shrunity.Itfirm.Controller;
 
 import com.shrunity.Itfirm.DTO.request.OrderRequest;
 import com.shrunity.Itfirm.DTO.response.OrderResponse;
+import com.shrunity.Itfirm.DTO.response.PaymentStart;
 import com.shrunity.Itfirm.Repository.UserRepository;
 import com.shrunity.Itfirm.Service.OrderService;
+import com.shrunity.Itfirm.Service.PaymentService;
 import com.shrunity.Itfirm.entity.User;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+    private final PaymentService paymentService;
     private final UserRepository userRepository;
 
     @PostMapping
@@ -42,6 +45,24 @@ public class OrderController {
     @PostMapping("/{id}/cancel")
     public OrderResponse cancel(Authentication authentication, @PathVariable Long id) {
         return orderService.cancel(currentUser(authentication), id);
+    }
+
+    /** COD, and ONLINE if it is set up. */
+    @GetMapping("/payment-methods")
+    public List<String> paymentMethods() {
+        return orderService.paymentMethods();
+    }
+
+    /** For an order that is awaiting payment. */
+    @PostMapping("/{id}/pay")
+    public PaymentStart pay(Authentication authentication, @PathVariable Long id) {
+        return paymentService.start(currentUser(authentication), id);
+    }
+
+    /** After the payment window closes. */
+    @PostMapping("/{id}/check-payment")
+    public OrderResponse checkPayment(Authentication authentication, @PathVariable Long id) {
+        return paymentService.check(currentUser(authentication), id);
     }
 
     private User currentUser(Authentication authentication) {

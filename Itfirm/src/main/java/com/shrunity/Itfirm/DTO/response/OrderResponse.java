@@ -10,11 +10,12 @@ import java.util.List;
 
 public record OrderResponse(Long id, Instant createdAt, String status, String paymentMethod,
                             ShippingAddress shippingAddress, List<OrderItem> items, int shippingFee, int total,
-                            boolean cancellable) {
+                            boolean cancellable, String paymentStatus, Instant payBefore) {
 
     public static OrderResponse from(CustomerOrder o) {
         return new OrderResponse(o.getId(), o.getCreatedAt(), o.getStatus(), o.getPaymentMethod(),
                 o.getShippingAddress(), List.copyOf(o.getItems()), o.getShippingFee(), o.getTotal(),
-                OrderStatus.PLACED.equals(o.getStatus()));
+                OrderStatus.cancellableByCustomer(o.getStatus()), o.getPaymentStatus(),
+                OrderStatus.AWAITING_PAYMENT.equals(o.getStatus()) ? o.payBefore() : null);
     }
 }

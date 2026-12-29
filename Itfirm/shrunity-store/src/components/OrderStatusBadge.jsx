@@ -1,4 +1,5 @@
 const STYLES = {
+  'Awaiting payment': 'bg-amber-100',
   Placed: 'bg-blush-100',
   Shipped: 'bg-sky-100',
   Delivered: 'bg-green-100',

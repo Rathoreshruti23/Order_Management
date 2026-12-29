@@ -1,0 +1,265 @@
+package com.shrunity.Itfirm;
+
+import com.shrunity.Itfirm.Repository.*;
+import com.shrunity.Itfirm.Service.PaymentJob;
+import com.shrunity.Itfirm.entity.CustomerOrder;
+import com.shrunity.Itfirm.entity.Role;
+import com.shrunity.Itfirm.entity.User;
+import io.restassured.RestAssured;
+import io.restassured.http.ContentType;
+import io.restassured.response.ValidatableResponse;
+import io.restassured.specification.RequestSpecification;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+class OnlinePaymentTests {
+
+	private static final FakeRazorpay RAZORPAY = new FakeRazorpay();
+	private static final int PAISE = 249900;
+
+	@DynamicPropertySource
+	static void razorpay(DynamicPropertyRegistry settings) {
+		settings.add("app.razorpay.key-id", () -> "rzp_test_key");
+		settings.add("app.razorpay.key-secret", () -> "rzp-secret");
+		settings.add("app.razorpay.url", RAZORPAY::url);
+	}
+
+	@LocalServerPort
+	private int port;
+	@Autowired
+	private ProductRepository productRepository;
+	@Autowired
+	private UserRepository userRepository;
+	@Autowired
+	private CartRepository cartRepository;
+	@Autowired
+	private OrderRepository orderRepository;
+	@Autowired
+	private PaymentJob job;
+	@MockitoBean
+	private JavaMailSender mailSender;
+
+	private String shopper;
+	private String admin;
+	private int product;
+
+	@BeforeEach
+	void setup() {
+		RAZORPAY.reset();
+		RestAssured.port = port;
+		shopper = signUp("shopper@example.com");
+		admin = signUp("admin@example.com");
+		verify(mailSender, timeout(5000).times(2)).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+		clearInvocations(mailSender);
+		User customer = userRepository.findByEmail("shopper@example.com").orElseThrow();
+		customer.setEmailConfirmed(true);
+		userRepository.save(customer);
+		User boss = userRepository.findByEmail("admin@example.com").orElseThrow();
+		boss.setRole(Role.ROLE_ADMIN);
+		userRepository.save(boss);
+		product = as(admin).body(Map.of("name", "Wrap Dress", "category", "dresses", "price", 2499,
+				"sizes", List.of("M"), "colors", List.of(Map.of("name", "Red", "hex", "#AA0000")),
+				"image", "https://example.com/dress.jpg", "description", "Soft.",
+				"stock", List.of(Map.of("size", "M", "color", "Red", "quantity", 1))))
+				.post("/api/products").then().statusCode(201).extract().path("id");
+	}
+
+	@AfterEach
+	void cleanUp() {
+		orderRepository.deleteAll();
+		cartRepository.deleteAll();
+		productRepository.deleteAll();
+		userRepository.deleteAll();
+	}
+
+	private String signUp(String email) {
+		Map<String, String> account = Map.of("fullName", "Test", "email", email, "password", "secret123");
+		given().contentType(ContentType.JSON).body(account).post("/api/auth/register").then().statusCode(200);
+		return given().contentType(ContentType.JSON).body(account).post("/api/auth/login").path("token");
+	}
+
+	private RequestSpecification as(String token) {
+		return given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON);
+	}
+
+	private int order() {
+		return as(shopper).body(Map.of("items", List.of(Map.of("productId", product, "size", "M", "color", "Red", "quantity", 1)),
+				"paymentMethod", "ONLINE", "shippingAddress", Map.of("fullName", "Asha Rao", "phone", "9876543210",
+						"line1", "1 Main Road", "city", "Indore", "state", "MP", "pincode", "452001"))).post("/api/orders")
+				.then().statusCode(201).body("status", equalTo("Awaiting payment")).body("payBefore", notNullValue())
+				.extract().path("id");
+	}
+
+	private ValidatableResponse call(int order, String action) {
+		return as(shopper).post("/api/orders/" + order + "/" + action).then();
+	}
+
+	private String start(int order) {
+		return call(order, "pay").statusCode(200).body("checkout.keyId", equalTo("rzp_test_key"))
+				.body("checkout.amount", equalTo(PAISE)).extract().path("checkout.razorpayOrderId");
+	}
+
+	private int stock() {
+		return given().get("/api/products/" + product).path("stock[0].quantity");
+	}
+
+	/** Moves the order into the past and runs the regular check. */
+	private void checkAfter(int order, Duration age) {
+		CustomerOrder o = orderRepository.findById((long) order).orElseThrow();
+		Instant past = Instant.now().minus(age);
+		o.setCreatedAt(past);
+		o.setPaymentCheckAt(past);
+		orderRepository.save(o);
+		job.run();
+	}
+
+	private void assertOrder(String status, String paymentStatus) {
+		as(shopper).get("/api/orders").then().body("[0].status", equalTo(status)).body("[0].paymentStatus", equalTo(paymentStatus));
+	}
+
+	private SimpleMailMessage email(int sentSoFar) {
+		ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+		verify(mailSender, timeout(5000).times(sentSoFar)).send(sent.capture());
+		return sent.getValue();
+	}
+
+	@Test
+	void payingPlacesTheOrderAndEmailsOnlyThen() {
+		as(shopper).get("/api/orders/payment-methods").then().body("$", equalTo(List.of("COD", "ONLINE")));
+		int id = order();
+		assertEquals(0, stock());
+		String razorpayOrder = start(id);
+		assertEquals(PAISE, RAZORPAY.orders.get(razorpayOrder).get("amount"));
+		assertEquals(razorpayOrder, start(id)); // trying again pays the same Razorpay order
+		RAZORPAY.pay(razorpayOrder, "failed", PAISE);
+		call(id, "check-payment").statusCode(200).body("status", equalTo("Awaiting payment"));
+		verify(mailSender, after(300).never()).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+
+		RAZORPAY.pay(razorpayOrder, "captured", PAISE);
+		call(id, "check-payment").statusCode(200).body("status", equalTo("Placed"))
+				.body("paymentStatus", equalTo("Paid")).body("payBefore", nullValue());
+		assertTrue(email(1).getText().contains("(paid online)"));
+		call(id, "pay").statusCode(200).body("checkout", nullValue());
+	}
+
+	@Test
+	void heldPaymentIsTakenAndWrongAmountIsNot() {
+		int id = order();
+		String razorpayOrder = start(id);
+		RAZORPAY.pay(razorpayOrder, "captured", 100);
+		call(id, "check-payment").body("status", equalTo("Awaiting payment"));
+		String held = RAZORPAY.pay(razorpayOrder, "authorized", PAISE);
+		call(id, "check-payment").body("status", equalTo("Placed"));
+		assertEquals("captured", RAZORPAY.payments.get(held).get("status"));
+	}
+
+	@Test
+	void paymentIsFoundWhenTheBrowserWasClosed() {
+		int id = order();
+		RAZORPAY.pay(start(id), "captured", PAISE);
+		checkAfter(id, Duration.ofMinutes(40));
+		assertOrder("Placed", "Paid");
+		assertEquals(0, stock());
+	}
+
+	@Test
+	void unpaidOrderIsCancelledAndItemsReturn() {
+		int id = order();
+		start(id);
+		checkAfter(id, Duration.ofMinutes(20));
+		assertOrder("Awaiting payment", "Unpaid");
+		checkAfter(id, Duration.ofMinutes(33));
+		assertOrder("Cancelled", "Unpaid");
+		assertEquals(1, stock());
+		verify(mailSender, after(300).never()).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+	}
+
+	@Test
+	void latePaymentIsRefunded() {
+		int id = order();
+		String razorpayOrder = start(id);
+		call(id, "cancel").statusCode(200).body("status", equalTo("Cancelled"));
+		assertEquals(1, stock());
+		String payment = RAZORPAY.pay(razorpayOrder, "captured", PAISE);
+		checkAfter(id, Duration.ofMinutes(5));
+		assertOrder("Cancelled", "Refund due");
+		assertTrue(email(1).getSubject().contains("refunding"));
+		job.run();
+		assertOrder("Cancelled", "Refunded");
+		assertEquals(List.of(payment + ":" + PAISE), RAZORPAY.refunds);
+		assertEquals(1, stock()); // not put back twice
+	}
+
+	@Test
+	void cancellingAPaidOrderRefundsOnceEvenIfRazorpayIsDown() {
+		int id = order();
+		String payment = RAZORPAY.pay(start(id), "captured", PAISE);
+		call(id, "check-payment").body("status", equalTo("Placed"));
+		as(admin).body(Map.of("status", "Cancelled")).put("/api/admin/orders/" + id + "/status")
+				.then().statusCode(200).body("paymentStatus", equalTo("Refund due"));
+		assertTrue(email(2).getText().contains("We'll refund \u20B92,499"));
+		RAZORPAY.down = true;
+		job.run();
+		assertOrder("Cancelled", "Refund due");
+		RAZORPAY.down = false;
+		job.run(); // waits 10 minutes first
+		assertTrue(RAZORPAY.refunds.isEmpty());
+		checkAfter(id, Duration.ofHours(1));
+		assertOrder("Cancelled", "Refunded");
+		job.run();
+		assertEquals(List.of(payment + ":" + PAISE), RAZORPAY.refunds);
+	}
+
+	@Test
+	void refundAlreadyMadeInRazorpayIsNotRepeated() {
+		int id = order();
+		String payment = RAZORPAY.pay(start(id), "captured", PAISE);
+		call(id, "check-payment").body("status", equalTo("Placed"));
+		call(id, "cancel").statusCode(200);
+		RAZORPAY.payments.get(payment).put("amount_refunded", PAISE);
+		job.run();
+		assertOrder("Cancelled", "Refunded");
+		assertTrue(RAZORPAY.refunds.isEmpty());
+	}
+
+	@Test
+	void razorpayDownKeepsTheOrder() {
+		int id = order();
+		RAZORPAY.down = true;
+		call(id, "pay").statusCode(503).body("error", containsString("payment service"));
+		RAZORPAY.down = false;
+		start(id);
+	}
+
+	@Test
+	void othersCantPayAndAdminsCantShipUnpaid() {
+		int id = order();
+		as(admin).post("/api/orders/" + id + "/pay").then().statusCode(404);
+		as(admin).post("/api/orders/" + id + "/check-payment").then().statusCode(404);
+		given().post("/api/orders/" + id + "/pay").then().statusCode(401);
+		as(admin).body(Map.of("status", "Shipped")).put("/api/admin/orders/" + id + "/status").then().statusCode(400);
+	}
+}

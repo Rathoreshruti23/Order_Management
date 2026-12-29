@@ -69,7 +69,10 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `POST /admin/images` (admin) | multipart form, the photo as `file` | `{ image }`, to save as the product's `image` |
 | `GET /images/{id}` | | the photo |
 | `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp, available` |
-| `POST /orders` | `{ items, shippingAddress, paymentMethod }` | `Order` |
+| `POST /orders` | `{ items, shippingAddress, paymentMethod }`, method `COD` or `ONLINE` | `Order`. An `ONLINE` one is `Awaiting payment` and is cancelled if not paid within 30 minutes |
+| `GET /orders/payment-methods` | | `["COD", "ONLINE"]`, or only `COD` if the backend has no Razorpay keys |
+| `POST /orders/{id}/pay` | | `{ order, checkout }` to open Razorpay's window; `checkout` is null if nothing is left to pay |
+| `POST /orders/{id}/check-payment` | | `Order`, after asking Razorpay whether it's paid |
 | `GET /orders` | | `Order[]` or `Page` |
 | `POST /orders/{id}/cancel` | | `Order`, until it ships |
 | `GET /admin/orders` (admin) | `status, page, size` | `{ content, page, totalPages, totalElements }` |
