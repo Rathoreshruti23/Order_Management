@@ -15,7 +15,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderEmails {
 
-    public enum News { PLACED, SHIPPED, CANCELLED_BY_CUSTOMER, CANCELLED_BY_SHOP, PAID_TOO_LATE }
+    public enum News { PLACED, SHIPPED, CANCELLED_BY_CUSTOMER, CANCELLED_BY_SHOP, PAID_TOO_LATE,
+        RETURN_APPROVED, RETURN_DECLINED, RETURN_RECEIVED, RETURN_REFUNDED }
 
     /** Published when an order changes; order is a copy made at that moment. */
     public record OrderChanged(News news, String email, OrderResponse order) {
@@ -55,6 +56,31 @@ public class OrderEmails {
                     Your payment for order %s reached us after the order was cancelled, so we won't send it.%s
 
                     See your orders:""".formatted(number, moneyAfterCancelling(order)));
+            case RETURN_APPROVED -> send(event, "Your return for order " + number + " is approved", """
+                    You can send these items of order %s back:
+
+                    %s
+
+                    Please pack them unused, with their tags. We'll contact you about getting them back to us. Once they \
+                    arrive, we'll refund %s.
+
+                    See your orders:""".formatted(number, returnedItems(order), rupees(order.orderReturn().refund())));
+            case RETURN_DECLINED -> send(event, "About your return for order " + number, """
+                    We're sorry, we can't accept your return for order %s. Our reason:
+
+                    %s
+
+                    See your orders:""".formatted(number, order.orderReturn().note()));
+            case RETURN_RECEIVED -> send(event, "We've received your return for order " + number, """
+                    Your returned items of order %s have arrived. We'll refund %s to %s
+
+                    See your orders:""".formatted(number, rupees(order.orderReturn().refund()), cash(order)
+                            ? "your UPI ID, and email you when it's sent."
+                            : "the way you paid. That usually takes 5 to 7 working days."));
+            case RETURN_REFUNDED -> send(event, "We've sent your refund for order " + number, """
+                    We've sent %s to %s for the items you returned from order %s.
+
+                    See your orders:""".formatted(rupees(order.orderReturn().refund()), order.orderReturn().upiId(), number));
         }
     }
 
@@ -84,6 +110,11 @@ public class OrderEmails {
     private static String line(OrderItem item) {
         return "- " + item.getQuantity() + " x " + item.getName() + ", size " + item.getSize() + ", "
                 + item.getColor() + ": " + rupees(item.getPrice() * item.getQuantity());
+    }
+
+    private static String returnedItems(OrderResponse order) {
+        return order.items().stream().filter(i -> i.getReturnQuantity() != null).map(i -> "- " + i.getReturnQuantity()
+                + " x " + i.getName() + ", size " + i.getSize() + ", " + i.getColor()).collect(Collectors.joining("\n"));
     }
 
     private static boolean cash(OrderResponse order) {

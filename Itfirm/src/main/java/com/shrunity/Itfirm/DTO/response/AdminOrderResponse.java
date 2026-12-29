@@ -12,11 +12,11 @@ import java.util.List;
 public record AdminOrderResponse(Long id, Instant createdAt, String status, List<String> nextStatuses,
                                  String customerEmail, String paymentMethod, String paymentStatus,
                                  ShippingAddress shippingAddress,
-                                 List<OrderItem> items, int shippingFee, int total) {
+                                 List<OrderItem> items, int shippingFee, int total, ReturnResponse orderReturn) {
 
     public static AdminOrderResponse from(CustomerOrder o) {
         return new AdminOrderResponse(o.getId(), o.getCreatedAt(), o.getStatus(), OrderStatus.next(o.getStatus()),
                 o.getUser().getEmail(), o.getPaymentMethod(), o.getPaymentStatus(), o.getShippingAddress(),
-                List.copyOf(o.getItems()), o.getShippingFee(), o.getTotal());
+                List.copyOf(o.getItems()), o.getShippingFee(), o.getTotal(), ReturnResponse.from(o));
     }
 }

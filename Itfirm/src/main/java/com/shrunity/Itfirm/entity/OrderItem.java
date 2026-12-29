@@ -37,4 +37,7 @@ public class OrderItem {
     /** Whether these pieces were taken out of stock. Null or false for products that weren't tracked. */
     @JsonIgnore
     private Boolean stockTaken;
+
+    /** How many of these pieces the customer is sending back, or null. */
+    private Integer returnQuantity;
 }

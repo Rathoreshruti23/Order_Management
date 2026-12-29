@@ -75,6 +75,9 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `POST /orders/{id}/check-payment` | | `Order`, after asking Razorpay whether it's paid |
 | `GET /orders` | | `Order[]` or `Page` |
 | `POST /orders/{id}/cancel` | | `Order`, until it ships |
+| `POST /orders/{id}/return` | `{ items: [{ line, quantity }], reason, details?, upiId? }` | `Order`. Within 7 days of delivery, once per order. `upiId` is needed if it was paid in cash |
+| `GET /admin/orders/returns` (admin) | `page, size` | like `/admin/orders`, for returns that need something done |
+| `PUT /admin/orders/{id}/return` (admin) | `{ status, note, restock }` | the updated order. `status` is one of `orderReturn.nextStatuses`; declining needs a `note` |
 | `GET /admin/orders` (admin) | `status, page, size` | `{ content, page, totalPages, totalElements }` |
 | `PUT /admin/orders/{id}/status` (admin) | `{ status }` | the updated order |
 | `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |

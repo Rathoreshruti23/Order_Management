@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ConfirmEmailNotice from '../components/ConfirmEmailNotice';
 import OrderStatusBadge from '../components/OrderStatusBadge';
+import ReturnForm from '../components/ReturnForm';
+import ReturnStatus from '../components/ReturnStatus';
 import SafeImage from '../components/SafeImage';
 import { EmptyState, ErrorState, PageLoader } from '../components/StateViews';
 import { useToast } from '../context/ToastContext';
@@ -19,6 +21,7 @@ export default function Orders() {
   const { push } = useToast();
   const { user } = useAuth();
   const [busyId, setBusyId] = useState(null);
+  const [returningId, setReturningId] = useState(null);
 
   const load = useCallback(() => {
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -62,6 +65,12 @@ export default function Orders() {
     }
   };
 
+  const returnSent = (updated) => {
+    replace(updated);
+    setReturningId(null);
+    push('Return requested. We\'ll let you know here once we\'ve looked at it.');
+  };
+
   return (
     <div className="container-page max-w-3xl py-10">
       <h1 className="section-title">Your orders</h1>
@@ -93,9 +102,12 @@ export default function Orders() {
                   ))}
                 </ul>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-3">
-                  {o.cancellable ? <button type="button" onClick={() => cancel(o)} disabled={busyId === o.id} className="text-sm underline underline-offset-4 hover:text-red-700 disabled:opacity-60">Cancel order<span className="sr-only"> #{o.id}</span></button> : <span />}
+                  {o.cancellable ? <button type="button" onClick={() => cancel(o)} disabled={busyId === o.id} className="text-sm underline underline-offset-4 hover:text-red-700 disabled:opacity-60">Cancel order<span className="sr-only"> #{o.id}</span></button>
+                    : o.returnBefore && returningId !== o.id ? <button type="button" onClick={() => setReturningId(o.id)} className="text-sm underline underline-offset-4">Return items<span className="sr-only"> of order #{o.id}</span> until {new Date(o.returnBefore).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</button> : <span />}
                   <p className="font-semibold">Total {formatINR(o.total)}{PAYMENT_NOTES[o.paymentStatus] && <span className="font-normal text-ink-soft">, {PAYMENT_NOTES[o.paymentStatus]}</span>}</p>
                 </div>
+                {returningId === o.id && <ReturnForm order={o} onDone={returnSent} onCancel={() => setReturningId(null)} />}
+                {o.orderReturn && <ReturnStatus order={o} />}
                 {o.payBefore && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 p-4 text-sm">
                     <p>Pay by {new Date(o.payBefore).toLocaleTimeString('en-IN', { timeStyle: 'short' })} to keep these items.</p>

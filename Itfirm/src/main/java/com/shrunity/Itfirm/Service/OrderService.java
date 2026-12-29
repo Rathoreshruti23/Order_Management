@@ -10,6 +10,7 @@ import com.shrunity.Itfirm.Repository.ProductRepository;
 import com.shrunity.Itfirm.Service.OrderEmails.News;
 import com.shrunity.Itfirm.entity.CustomerOrder;
 import com.shrunity.Itfirm.entity.OrderItem;
+import com.shrunity.Itfirm.entity.OrderReturn;
 import com.shrunity.Itfirm.entity.OrderStatus;
 import com.shrunity.Itfirm.entity.PaymentStatus;
 import com.shrunity.Itfirm.entity.Product;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -104,10 +106,21 @@ public class OrderService {
         return OrderResponse.from(order);
     }
 
+    /** Orders with a return somebody still has to act on. For admins. */
+    @Transactional(readOnly = true)
+    public PageResponse<AdminOrderResponse> listOpenReturns(int page, int size) {
+        return PageResponse.from(orderRepository.findByOrderReturnStatusInOrderByIdDesc(OrderReturn.OPEN,
+                pageable(page, size)).map(AdminOrderResponse::from));
+    }
+
+    private static Pageable pageable(int page, int size) {
+        return PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)));
+    }
+
     /** Every customer's orders, newest first, optionally with one status only. For admins. */
     @Transactional(readOnly = true)
     public PageResponse<AdminOrderResponse> listAll(String status, int page, int size) {
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)));
+        Pageable pageable = pageable(page, size);
         Page<CustomerOrder> orders = status == null || status.isBlank()
                 ? orderRepository.findAllByOrderByIdDesc(pageable)
                 : orderRepository.findByStatusOrderByIdDesc(status, pageable);
@@ -130,7 +143,9 @@ public class OrderService {
             announcer.announce(News.CANCELLED_BY_SHOP, order);
         } else {
             order.setStatus(status);
-            if (OrderStatus.SHIPPED.equals(status)) {
+            if (OrderStatus.DELIVERED.equals(status)) {
+                order.setDeliveredAt(Instant.now());
+            } else if (OrderStatus.SHIPPED.equals(status)) {
                 announcer.announce(News.SHIPPED, order);
             }
         }
@@ -146,7 +161,7 @@ public class OrderService {
         return order;
     }
 
-    private CustomerOrder findForUpdate(Long orderId) {
+    CustomerOrder findForUpdate(Long orderId) {
         return orderRepository.findForUpdate(orderId).orElseThrow(OrderService::notFound);
     }
 
@@ -166,6 +181,6 @@ public class OrderService {
             throw new InvalidOrderException(p.getProductName() + " isn't available in " + line.color() + ".");
         }
         return new OrderItem(p.getId(), p.getProductName(), p.getImage(),
-                line.size(), line.color(), line.quantity(), p.getSellingPrice(), null);
+                line.size(), line.color(), line.quantity(), p.getSellingPrice(), null, null);
     }
 }

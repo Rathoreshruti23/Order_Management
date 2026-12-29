@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +23,9 @@ public interface OrderRepository extends JpaRepository<CustomerOrder, Long> {
 
     @EntityGraph(attributePaths = "user")
     Page<CustomerOrder> findByStatusOrderByIdDesc(String status, Pageable pageable);
+
+    @EntityGraph(attributePaths = "user")
+    Page<CustomerOrder> findByOrderReturnStatusInOrderByIdDesc(Collection<String> statuses, Pageable pageable);
 
     @Query("select o.id from CustomerOrder o where o.paymentCheckAt <= :now order by o.paymentCheckAt")
     List<Long> findDueForPaymentCheck(Instant now, Limit limit);

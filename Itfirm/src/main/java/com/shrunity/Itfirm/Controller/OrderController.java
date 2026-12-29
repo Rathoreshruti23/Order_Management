@@ -1,11 +1,13 @@
 package com.shrunity.Itfirm.Controller;
 
 import com.shrunity.Itfirm.DTO.request.OrderRequest;
+import com.shrunity.Itfirm.DTO.request.ReturnRequest;
 import com.shrunity.Itfirm.DTO.response.OrderResponse;
 import com.shrunity.Itfirm.DTO.response.PaymentStart;
 import com.shrunity.Itfirm.Repository.UserRepository;
 import com.shrunity.Itfirm.Service.OrderService;
 import com.shrunity.Itfirm.Service.PaymentService;
+import com.shrunity.Itfirm.Service.ReturnService;
 import com.shrunity.Itfirm.entity.User;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,7 @@ public class OrderController {
 
     private final OrderService orderService;
     private final PaymentService paymentService;
+    private final ReturnService returnService;
     private final UserRepository userRepository;
 
     @PostMapping
@@ -57,6 +60,13 @@ public class OrderController {
     @PostMapping("/{id}/pay")
     public PaymentStart pay(Authentication authentication, @PathVariable Long id) {
         return paymentService.start(currentUser(authentication), id);
+    }
+
+    /** For an order that was delivered in the last 7 days. */
+    @PostMapping("/{id}/return")
+    public OrderResponse requestReturn(Authentication authentication, @PathVariable Long id,
+                                       @Valid @RequestBody ReturnRequest request) {
+        return returnService.request(currentUser(authentication), id, request);
     }
 
     /** After the payment window closes. */

@@ -235,6 +235,126 @@ class OnlinePaymentTests {
 		assertEquals(List.of(payment + ":" + PAISE), RAZORPAY.refunds);
 	}
 
+	private int deliver(String method, int quantity) {
+		as(admin).body(Map.of("name", "Wrap Dress", "category", "dresses", "price", 2499,
+				"sizes", List.of("M"), "colors", List.of(Map.of("name", "Red", "hex", "#AA0000")),
+				"image", "https://example.com/dress.jpg", "description", "Soft.",
+				"stock", List.of(Map.of("size", "M", "color", "Red", "quantity", 5, "previous", 1))))
+				.put("/api/products/" + product).then().statusCode(200);
+		int id = as(shopper).body(Map.of("items", List.of(Map.of("productId", product, "size", "M", "color", "Red", "quantity", quantity)),
+				"paymentMethod", method, "shippingAddress", Map.of("fullName", "Asha Rao", "phone", "9876543210",
+						"line1", "1 Main Road", "city", "Indore", "state", "MP", "pincode", "452001"))).post("/api/orders")
+				.then().statusCode(201).extract().path("id");
+		if (method.equals("ONLINE")) {
+			String razorpayOrder = call(id, "pay").extract().path("checkout.razorpayOrderId");
+			RAZORPAY.pay(razorpayOrder, "captured", PAISE * quantity);
+			call(id, "check-payment").body("status", equalTo("Placed"));
+		}
+		askReturn(id, 1, "asha@okbank").statusCode(400); // not delivered yet
+		for (String status : List.of("Shipped", "Delivered")) {
+			as(admin).body(Map.of("status", status)).put("/api/admin/orders/" + id + "/status").then().statusCode(200);
+		}
+		as(shopper).get("/api/orders").then().body("[0].returnBefore", notNullValue());
+		return id;
+	}
+
+	private ValidatableResponse askReturn(int id, int quantity, String upiId) {
+		return as(shopper).body(Map.of("items", List.of(Map.of("line", 0, "quantity", quantity)),
+				"reason", "Doesn't fit", "details", " Too long ", "upiId", upiId)).post("/api/orders/" + id + "/return").then();
+	}
+
+	private ValidatableResponse setReturn(int id, String status, String note, boolean restock) {
+		return as(admin).body(Map.of("status", status, "note", note, "restock", restock))
+				.put("/api/admin/orders/" + id + "/return").then();
+	}
+
+	@Test
+	void returningPartOfAnOnlineOrderRefundsThatPart() {
+		int id = deliver("ONLINE", 3);
+		assertEquals(2, stock());
+		askReturn(id, 4, "").statusCode(400);
+		askReturn(id, 2, "").statusCode(200).body("orderReturn.status", equalTo("Requested"))
+				.body("orderReturn.refund", equalTo(4998)).body("orderReturn.details", equalTo("Too long"))
+				.body("items[0].returnQuantity", equalTo(2)).body("returnBefore", nullValue());
+		askReturn(id, 1, "").statusCode(400).body("error", containsString("already"));
+		as(admin).get("/api/admin/orders/returns").then().statusCode(200).body("totalElements", equalTo(1));
+		setReturn(id, "Refund due", "", true).statusCode(400); // not approved yet
+		setReturn(id, "Approved", "", false).statusCode(200);
+		assertTrue(email(3).getText().contains("- 2 x Wrap Dress, size M, Red"));
+		job.run();
+		assertTrue(RAZORPAY.refunds.isEmpty());
+		setReturn(id, "Refund due", "", true).statusCode(200).body("orderReturn.nextStatuses", empty());
+		assertEquals(4, stock());
+		assertTrue(email(4).getText().contains("We'll refund \u20B94,998 to the way you paid"));
+		job.run();
+		job.run();
+		assertEquals(List.of("pay_1:499800"), RAZORPAY.refunds);
+		as(shopper).get("/api/orders").then().body("[0].status", equalTo("Delivered"))
+				.body("[0].orderReturn.status", equalTo("Refunded"));
+		as(admin).get("/api/admin/orders/returns").then().body("totalElements", equalTo(0));
+	}
+
+	@Test
+	void returnRefundIsSentOnceEvenIfRazorpayIsDown() {
+		int id = deliver("ONLINE", 1);
+		askReturn(id, 1, "").statusCode(200);
+		setReturn(id, "Approved", "", false).statusCode(200);
+		setReturn(id, "Refund due", "", false).statusCode(200);
+		assertEquals(4, stock()); // damaged, so not for sale again
+		RAZORPAY.down = true;
+		job.run();
+		as(shopper).get("/api/orders").then().body("[0].orderReturn.status", equalTo("Refund due"));
+		RAZORPAY.down = false;
+		RAZORPAY.payments.get("pay_1").put("amount_refunded", PAISE); // it had worked after all
+		CustomerOrder order = orderRepository.findById((long) id).orElseThrow();
+		order.setPaymentCheckAt(Instant.now().minusSeconds(1));
+		orderRepository.save(order);
+		job.run();
+		as(shopper).get("/api/orders").then().body("[0].orderReturn.status", equalTo("Refunded"));
+		assertTrue(RAZORPAY.refunds.isEmpty());
+	}
+
+	@Test
+	void cashOrderIsRefundedByUpiByAnAdmin() {
+		int id = deliver("COD", 1);
+		askReturn(id, 1, "not a upi id").statusCode(400).body("error", containsString("UPI ID"));
+		askReturn(id, 1, " asha.rao@okbank ").statusCode(200).body("orderReturn.upiId", equalTo("asha.rao@okbank"));
+		setReturn(id, "Approved", "", false).statusCode(200);
+		setReturn(id, "Refund due", "", true).statusCode(200).body("orderReturn.nextStatuses", equalTo(List.of("Refunded")));
+		job.run();
+		setReturn(id, "Refunded", "", false).statusCode(200);
+		assertTrue(email(5).getText().contains("We've sent \u20B92,499 to asha.rao@okbank"));
+		assertTrue(RAZORPAY.refunds.isEmpty());
+		assertEquals(5, stock());
+	}
+
+	@Test
+	void returnsCanBeDeclinedAndRunOutAndAreForOwnOrdersOnly() {
+		int id = deliver("COD", 1);
+		as(admin).body(Map.of("items", List.of(Map.of("line", 0, "quantity", 1)), "reason", "Doesn't fit", "upiId", "a.b@bank"))
+				.post("/api/orders/" + id + "/return").then().statusCode(404);
+		as(shopper).body(Map.of("status", "Approved")).put("/api/admin/orders/" + id + "/return").then().statusCode(403);
+		setReturn(id, "Approved", "", false).statusCode(400);
+		for (Object items : List.of(List.of(), List.of(Map.of("line", 1, "quantity", 1)), List.of(Map.of("line", 0, "quantity", 0)),
+				List.of(Map.of("line", 0, "quantity", 1), Map.of("line", 0, "quantity", 1)))) {
+			as(shopper).body(Map.of("items", items, "reason", "Doesn't fit", "upiId", "a.b@bank"))
+					.post("/api/orders/" + id + "/return").then().statusCode(400);
+		}
+		CustomerOrder order = orderRepository.findById((long) id).orElseThrow();
+		order.setDeliveredAt(Instant.now().minus(Duration.ofDays(8)));
+		orderRepository.save(order);
+		askReturn(id, 1, "a.b@bank").statusCode(400).body("error", containsString("7 days"));
+		order = orderRepository.findById((long) id).orElseThrow();
+		order.setDeliveredAt(Instant.now().minus(Duration.ofDays(6)));
+		orderRepository.save(order);
+		askReturn(id, 1, "a.b@bank").statusCode(200);
+		setReturn(id, "Declined", " ", false).statusCode(400);
+		setReturn(id, "Declined", "It has been worn.", false).statusCode(200);
+		assertTrue(email(3).getText().contains("It has been worn."));
+		as(shopper).get("/api/orders").then().body("[0].orderReturn.note", equalTo("It has been worn."));
+		assertEquals(4, stock());
+	}
+
 	@Test
 	void refundAlreadyMadeInRazorpayIsNotRepeated() {
 		int id = order();

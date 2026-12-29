@@ -30,6 +30,7 @@ import java.util.List;
 public class CustomerOrder {
 
     private static final Duration TIME_TO_PAY = Duration.ofMinutes(30);
+    private static final Duration TIME_TO_RETURN = Duration.ofDays(7);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -77,6 +78,26 @@ public class CustomerOrder {
 
     /** When PaymentJob should next look at this order, or null if its payment is settled. */
     private Instant paymentCheckAt;
+
+    /** Null until delivered, and for orders delivered before returns existed. */
+    private Instant deliveredAt;
+
+    /** Null unless the customer asked to return something. */
+    @Embedded
+    private OrderReturn orderReturn;
+
+    /** Until when the customer can ask for a return, or null if they can't. One request per order. */
+    public Instant returnBefore() {
+        if (!OrderStatus.DELIVERED.equals(status) || deliveredAt == null || orderReturn != null) {
+            return null;
+        }
+        Instant end = deliveredAt.plus(TIME_TO_RETURN);
+        return Instant.now().isBefore(end) ? end : null;
+    }
+
+    public boolean isPaidOnline() {
+        return PaymentStatus.PAID.equals(paymentStatus);
+    }
 
     /** How long the customer has to pay online. The items are held for them until then. */
     public Instant payBefore() {

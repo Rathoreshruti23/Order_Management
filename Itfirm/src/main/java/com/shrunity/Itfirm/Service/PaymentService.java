@@ -7,6 +7,7 @@ import com.shrunity.Itfirm.Repository.OrderRepository;
 import com.shrunity.Itfirm.Service.OrderEmails.News;
 import com.shrunity.Itfirm.Service.RazorpayClient.Payment;
 import com.shrunity.Itfirm.entity.CustomerOrder;
+import com.shrunity.Itfirm.entity.OrderReturn;
 import com.shrunity.Itfirm.entity.OrderStatus;
 import com.shrunity.Itfirm.entity.PaymentStatus;
 import com.shrunity.Itfirm.entity.User;
@@ -105,6 +106,11 @@ public class PaymentService {
             refund(order);
             return;
         }
+        if (order.isPaidOnline() && order.getOrderReturn() != null
+                && OrderReturn.REFUND_DUE.equals(order.getOrderReturn().getStatus())) {
+            refundReturn(order);
+            return;
+        }
         settle(order);
         if (!PaymentStatus.UNPAID.equals(order.getPaymentStatus())) {
             return; // settle decided what comes next
@@ -199,6 +205,23 @@ public class PaymentService {
             razorpay.refund(payment.id(), left);
         }
         order.setPaymentStatus(PaymentStatus.REFUNDED);
+        order.setPaymentCheckAt(null);
+    }
+
+    /** Sends back the price of the returned items only. */
+    private void refundReturn(CustomerOrder order) {
+        // Checked first, in case an earlier try worked but we didn't get to save it
+        Payment payment = razorpay.payment(order.getRazorpayPaymentId());
+        long left = order.getOrderReturn().getRefund() * 100L - payment.amountRefunded();
+        if (payment.amountRefunded() > 0) {
+            log.warn("Return of order {}: {} paise of payment {} were already refunded, so only the rest of the {} "
+                    + "rupees is sent.", order.getId(), payment.amountRefunded(), payment.id(),
+                    order.getOrderReturn().getRefund());
+        }
+        if (left > 0) {
+            razorpay.refund(payment.id(), left);
+        }
+        order.getOrderReturn().setStatus(OrderReturn.REFUNDED);
         order.setPaymentCheckAt(null);
     }
 
