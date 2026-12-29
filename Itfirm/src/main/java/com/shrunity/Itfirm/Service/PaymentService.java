@@ -11,14 +11,20 @@ import com.shrunity.Itfirm.entity.OrderStatus;
 import com.shrunity.Itfirm.entity.PaymentStatus;
 import com.shrunity.Itfirm.entity.User;
 import com.shrunity.Itfirm.exception.InvalidOrderException;
+import com.shrunity.Itfirm.exception.PaymentServiceException;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
 
 /**
  * Online payments through Razorpay. Whether an order is paid is always read from Razorpay, never taken from the
@@ -29,11 +35,19 @@ import java.util.Optional;
 @Transactional
 public class PaymentService {
 
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
+
     // Someone who pays in the last second still gets their order
     private static final Duration GRACE = Duration.ofMinutes(2);
     // Banks can confirm a payment late. After this, Razorpay itself returns money that wasn't taken.
     private static final Duration LATE_PAYMENTS = Duration.ofDays(5);
 
+    // How long to wait for Razorpay to answer, before the items of an unpaid order go back on sale without its answer
+    private static final Duration GIVE_UP_AFTER = Duration.ofHours(2);
+    // Each payment request keeps a database connection while Razorpay answers. This leaves enough for the shop.
+    private static final int MAX_AT_ONCE = 4;
+
+    private final Semaphore slots = new Semaphore(MAX_AT_ONCE);
     private final OrderRepository orderRepository;
     private final OrderService orderService;
     private final StockService stockService;
@@ -42,6 +56,10 @@ public class PaymentService {
 
     /** Prepares Razorpay's payment window for the customer's own order. Can be called again to retry. */
     public PaymentStart start(User user, Long orderId) {
+        return limited(() -> doStart(user, orderId));
+    }
+
+    private PaymentStart doStart(User user, Long orderId) {
         CustomerOrder order = orderService.findOwnForUpdate(user, orderId);
         settle(order); // an earlier attempt may have worked
         if (!OrderStatus.AWAITING_PAYMENT.equals(order.getStatus())) {
@@ -61,9 +79,23 @@ public class PaymentService {
 
     /** Asks Razorpay whether the customer's own order is paid. */
     public OrderResponse check(User user, Long orderId) {
-        CustomerOrder order = orderService.findOwnForUpdate(user, orderId);
-        settle(order);
-        return OrderResponse.from(order);
+        return limited(() -> {
+            CustomerOrder order = orderService.findOwnForUpdate(user, orderId);
+            settle(order);
+            return OrderResponse.from(order);
+        });
+    }
+
+    /** Refuses right away when too many are busy, because waiting would use up a database connection too. */
+    private <T> T limited(Supplier<T> work) {
+        if (!slots.tryAcquire()) {
+            throw new PaymentServiceException("Too many payment requests at once", null);
+        }
+        try {
+            return work.get();
+        } finally {
+            slots.release();
+        }
     }
 
     /** The next step for an order whose payment isn't settled. Called by PaymentJob. */
@@ -83,18 +115,37 @@ public class PaymentService {
                 order.setPaymentCheckAt(now.plus(Duration.ofMinutes(1)));
                 return;
             }
-            order.cancel();
-            stockService.putBack(order.getItems());
+            cancelAndPutBack(order);
         }
-        boolean mayStillBePaid = order.getRazorpayOrderId() != null
-                && now.isBefore(order.getCreatedAt().plus(LATE_PAYMENTS));
-        order.setPaymentCheckAt(mayStillBePaid ? now.plus(Duration.ofHours(1)) : null);
+        order.setPaymentCheckAt(mayStillBePaid(order, now) ? now.plus(Duration.ofHours(1)) : null);
     }
 
-    /** After a failed step. */
+    /** After a failed step, for example because Razorpay is down or its keys were changed. */
     public void postpone(Long orderId) {
-        orderRepository.findForUpdate(orderId)
-                .ifPresent(order -> order.setPaymentCheckAt(Instant.now().plus(Duration.ofMinutes(10))));
+        CustomerOrder order = orderRepository.findForUpdate(orderId).orElseThrow();
+        Instant now = Instant.now();
+        if (OrderStatus.AWAITING_PAYMENT.equals(order.getStatus())
+                && now.isAfter(order.payBefore().plus(GIVE_UP_AFTER))) {
+            log.warn("Cancelling order {}: Razorpay can't tell whether it was paid. If it was, it is refunded once "
+                    + "Razorpay answers.", orderId);
+            cancelAndPutBack(order);
+        }
+        if (PaymentStatus.UNPAID.equals(order.getPaymentStatus()) && !mayStillBePaid(order, now)) {
+            log.error("Giving up on order {}: check in the Razorpay dashboard whether {} was paid, and refund it if so.",
+                    orderId, order.getRazorpayOrderId());
+            order.setPaymentCheckAt(null);
+            return;
+        }
+        order.setPaymentCheckAt(now.plus(Duration.ofMinutes(10)));
+    }
+
+    private void cancelAndPutBack(CustomerOrder order) {
+        order.cancel();
+        stockService.putBack(order.getItems());
+    }
+
+    private static boolean mayStillBePaid(CustomerOrder order, Instant now) {
+        return order.getRazorpayOrderId() != null && now.isBefore(order.getCreatedAt().plus(LATE_PAYMENTS));
     }
 
     /** Looks for a payment and acts on it. Does nothing if there is none, or if one was already found. */
@@ -103,31 +154,41 @@ public class PaymentService {
             return;
         }
         List<Payment> payments = razorpay.payments(order.getRazorpayOrderId());
-        Optional<Payment> paid = find(payments, "captured", order);
-        if (OrderStatus.AWAITING_PAYMENT.equals(order.getStatus())) {
-            paid.or(() -> find(payments, "authorized", order).map(p -> razorpay.capture(p.id(), p.amount())))
-                    .filter(p -> "captured".equals(p.status()))
-                    .ifPresent(p -> {
-                        order.setRazorpayPaymentId(p.id());
-                        order.setPaymentStatus(PaymentStatus.PAID);
-                        order.setPaymentCheckAt(null);
-                        order.setStatus(OrderStatus.PLACED);
-                        announcer.announce(News.PLACED, order);
-                    });
-        } else {
+        Optional<Payment> taken = payments.stream().filter(p -> "captured".equals(p.status()))
+                .max(Comparator.comparing((Payment p) -> covers(p, order)));
+        if (!OrderStatus.AWAITING_PAYMENT.equals(order.getStatus())) {
             // Cancelled, and the items may be sold by now. Money that is only authorized goes back by itself.
-            paid.ifPresent(p -> {
-                order.setRazorpayPaymentId(p.id());
-                order.setPaymentStatus(PaymentStatus.REFUND_DUE);
-                order.setPaymentCheckAt(Instant.now());
-                announcer.announce(News.PAID_TOO_LATE, order);
-            });
+            taken.ifPresent(p -> refundLater(order, p, News.PAID_TOO_LATE));
+            return;
+        }
+        Optional<Payment> paid = taken.filter(p -> covers(p, order))
+                .or(() -> payments.stream().filter(p -> "authorized".equals(p.status()) && covers(p, order)).findFirst()
+                        .map(p -> razorpay.capture(p.id(), p.amount())).filter(p -> "captured".equals(p.status())));
+        if (paid.isPresent()) {
+            order.setRazorpayPaymentId(paid.get().id());
+            order.setPaymentStatus(PaymentStatus.PAID);
+            order.setPaymentCheckAt(null);
+            order.setStatus(OrderStatus.PLACED);
+            announcer.announce(News.PLACED, order);
+        } else if (taken.isPresent()) {
+            log.error("Order {} costs {} paise but payment {} is {} {}. Cancelling and refunding it: check the offers in "
+                    + "the Razorpay dashboard.", order.getId(), paise(order), taken.get().id(), taken.get().amount(),
+                    taken.get().currency());
+            cancelAndPutBack(order);
+            refundLater(order, taken.get(), News.CANCELLED_BY_SHOP);
         }
     }
 
-    private static Optional<Payment> find(List<Payment> payments, String status, CustomerOrder order) {
-        return payments.stream().filter(p -> status.equals(p.status()) && p.amount() == paise(order)
-                && RazorpayClient.CURRENCY.equals(p.currency())).findFirst();
+    private void refundLater(CustomerOrder order, Payment payment, News news) {
+        order.setRazorpayPaymentId(payment.id());
+        order.setPaymentStatus(PaymentStatus.REFUND_DUE);
+        order.setPaymentCheckAt(Instant.now());
+        announcer.announce(news, order);
+    }
+
+    /** It can be more than the total, if the customer pays Razorpay's fee. */
+    private static boolean covers(Payment payment, CustomerOrder order) {
+        return payment.amount() >= paise(order) && RazorpayClient.CURRENCY.equals(payment.currency());
     }
 
     private void refund(CustomerOrder order) {

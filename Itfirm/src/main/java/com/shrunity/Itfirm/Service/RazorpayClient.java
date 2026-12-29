@@ -93,7 +93,10 @@ public class RazorpayClient {
         return request.contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(type);
     }
 
-    private static <T> T call(String what, Supplier<T> request) {
+    private <T> T call(String what, Supplier<T> request) {
+        if (!available) { // the keys were removed after an order was placed
+            throw new PaymentServiceException("Couldn't " + what + ": the Razorpay keys aren't set", null);
+        }
         T answer;
         try {
             answer = request.get();

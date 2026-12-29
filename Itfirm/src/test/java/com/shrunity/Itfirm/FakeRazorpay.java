@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.Executors;
 
 /** Answers the Razorpay calls the shop makes. Tests add the payments a customer would have made. */
 class FakeRazorpay {
@@ -22,6 +23,7 @@ class FakeRazorpay {
 	final Map<String, Map<String, Object>> payments = new LinkedHashMap<>();
 	final List<String> refunds = new ArrayList<>();
 	volatile boolean down;
+	volatile int delayMillis;
 
 	FakeRazorpay() {
 		try {
@@ -30,6 +32,11 @@ class FakeRazorpay {
 			throw new UncheckedIOException(e);
 		}
 		server.createContext("/v1/", this::answer);
+		server.setExecutor(Executors.newCachedThreadPool(task -> {
+			Thread thread = new Thread(task);
+			thread.setDaemon(true);
+			return thread;
+		}));
 		server.start();
 	}
 
@@ -42,6 +49,7 @@ class FakeRazorpay {
 		payments.clear();
 		refunds.clear();
 		down = false;
+		delayMillis = 0;
 	}
 
 	synchronized String pay(String orderId, String status, int amount) {
@@ -51,7 +59,16 @@ class FakeRazorpay {
 		return id;
 	}
 
-	private synchronized void answer(HttpExchange call) throws IOException {
+	private void answer(HttpExchange call) throws IOException {
+		try {
+			Thread.sleep(delayMillis);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+		answerNow(call);
+	}
+
+	private synchronized void answerNow(HttpExchange call) throws IOException {
 		String[] path = call.getRequestURI().getPath().substring("/v1/".length()).split("/");
 		byte[] sent = call.getRequestBody().readAllBytes();
 		Map<?, ?> body = sent.length == 0 ? Map.of() : JSON.readValue(sent, Map.class);

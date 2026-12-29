@@ -27,7 +27,13 @@ export async function payOnline(orderId, user) {
   if (!checkout) return { order, submitted: false };
   await loadScript(RAZORPAY);
   const submitted = await openRazorpay(checkout, order, user);
-  return { order: await orderService.checkPayment(orderId), submitted };
+  try {
+    return { order: await orderService.checkPayment(orderId), submitted };
+  } catch (err) {
+    // They have paid, so don't show this as a failure. The backend finds the payment by itself within minutes.
+    if (submitted) return { order, submitted };
+    throw err;
+  }
 }
 
 export function describePayment({ order, submitted }) {

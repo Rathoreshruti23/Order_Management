@@ -92,7 +92,7 @@ public class OrderEmails {
 
     private static String moneyAfterCancelling(OrderResponse order) {
         return cash(order) ? " You don't need to pay anything."
-                : " We'll refund " + rupees(order.total()) + " to the way you paid. That usually takes 5 to 7 working days.";
+                : " We'll refund your payment to the way you paid. That usually takes 5 to 7 working days.";
     }
 
     // Grouped the Indian way, like the storefront: 1,00,000

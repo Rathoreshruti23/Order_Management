@@ -22,13 +22,9 @@ public class PaymentJob {
 
     private final OrderRepository orderRepository;
     private final PaymentService paymentService;
-    private final RazorpayClient razorpay;
 
     @Scheduled(fixedDelayString = "${app.payments.check-every:PT1M}", initialDelayString = "${app.payments.check-every:PT1M}")
     public void run() {
-        if (!razorpay.isAvailable()) {
-            return;
-        }
         for (Long orderId : orderRepository.findDueForPaymentCheck(Instant.now(), Limit.of(100))) {
             try {
                 paymentService.process(orderId);

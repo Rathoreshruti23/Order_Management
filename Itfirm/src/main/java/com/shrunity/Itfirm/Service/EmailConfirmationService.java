@@ -36,14 +36,11 @@ public class EmailConfirmationService {
             return;
         }
         Instant now = Instant.now();
-        if (user.getConfirmRequestedAt() != null && user.getConfirmRequestedAt().plus(MIN_WAIT).isAfter(now)) {
+        String token = LinkToken.create();
+        if (userRepository.saveConfirmToken(user.getId(), LinkToken.hash(token), now, now.minus(MIN_WAIT)) == 0) {
             throw new InvalidEmailConfirmationException(
                     "We've just sent you a link. Wait a minute before asking for another.");
         }
-        String token = LinkToken.create();
-        user.setConfirmTokenHash(LinkToken.hash(token));
-        user.setConfirmRequestedAt(now);
-        userRepository.save(user);
         // Nothing the customer typed goes in here: the address may be someone else's
         mailer.sendInBackground(user.getEmail(), "Confirm your email address", """
                 Hello,

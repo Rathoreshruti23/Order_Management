@@ -27,6 +27,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.*;
@@ -166,11 +170,9 @@ class OnlinePaymentTests {
 	}
 
 	@Test
-	void heldPaymentIsTakenAndWrongAmountIsNot() {
+	void heldPaymentIsTaken() {
 		int id = order();
 		String razorpayOrder = start(id);
-		RAZORPAY.pay(razorpayOrder, "captured", 100);
-		call(id, "check-payment").body("status", equalTo("Awaiting payment"));
 		String held = RAZORPAY.pay(razorpayOrder, "authorized", PAISE);
 		call(id, "check-payment").body("status", equalTo("Placed"));
 		assertEquals("captured", RAZORPAY.payments.get(held).get("status"));
@@ -220,7 +222,7 @@ class OnlinePaymentTests {
 		call(id, "check-payment").body("status", equalTo("Placed"));
 		as(admin).body(Map.of("status", "Cancelled")).put("/api/admin/orders/" + id + "/status")
 				.then().statusCode(200).body("paymentStatus", equalTo("Refund due"));
-		assertTrue(email(2).getText().contains("We'll refund \u20B92,499"));
+		assertTrue(email(2).getText().contains("We'll refund your payment"));
 		RAZORPAY.down = true;
 		job.run();
 		assertOrder("Cancelled", "Refund due");
@@ -243,6 +245,73 @@ class OnlinePaymentTests {
 		job.run();
 		assertOrder("Cancelled", "Refunded");
 		assertTrue(RAZORPAY.refunds.isEmpty());
+	}
+
+	@Test
+	void paymentWithAFeeOnTopCounts() {
+		int id = order();
+		String payment = RAZORPAY.pay(start(id), "captured", PAISE + 5900);
+		call(id, "check-payment").body("status", equalTo("Placed")).body("paymentStatus", equalTo("Paid"));
+		call(id, "cancel").statusCode(200);
+		job.run();
+		assertEquals(List.of(payment + ":" + (PAISE + 5900)), RAZORPAY.refunds);
+	}
+
+	@Test
+	void paymentOfTooLittleIsReturned() {
+		int id = order();
+		String payment = RAZORPAY.pay(start(id), "captured", 100);
+		call(id, "check-payment").body("status", equalTo("Cancelled")).body("paymentStatus", equalTo("Refund due"));
+		assertEquals(1, stock());
+		job.run();
+		assertOrder("Cancelled", "Refunded");
+		assertEquals(List.of(payment + ":100"), RAZORPAY.refunds);
+	}
+
+	@Test
+	void itemsReturnEvenIfRazorpayNeverAnswers() {
+		int id = order();
+		String razorpayOrder = start(id);
+		RAZORPAY.down = true;
+		checkAfter(id, Duration.ofMinutes(40)); // it may be back soon, and the order may be paid
+		assertOrder("Awaiting payment", "Unpaid");
+		checkAfter(id, Duration.ofHours(3));
+		assertOrder("Cancelled", "Unpaid");
+		assertEquals(1, stock());
+		// Paid after all: found once Razorpay is back
+		RAZORPAY.down = false;
+		RAZORPAY.pay(razorpayOrder, "captured", PAISE);
+		checkAfter(id, Duration.ofHours(4));
+		assertOrder("Cancelled", "Refund due");
+		assertEquals(1, stock());
+	}
+
+	@Test
+	void slowRazorpayDoesNotStopTheShop() throws Exception {
+		as(admin).body(Map.of("name", "Wrap Dress", "category", "dresses", "price", 2499,
+				"sizes", List.of("M"), "colors", List.of(Map.of("name", "Red", "hex", "#AA0000")),
+				"image", "https://example.com/dress.jpg", "description", "Soft.",
+				"stock", List.of(Map.of("size", "M", "color", "Red", "quantity", 15, "previous", 1))))
+				.put("/api/products/" + product).then().statusCode(200);
+		List<Integer> orders = IntStream.range(0, 15).mapToObj(i -> order()).toList();
+		RAZORPAY.delayMillis = 4000;
+		ExecutorService customers = Executors.newFixedThreadPool(15);
+		try {
+			List<Future<Integer>> paying = orders.stream()
+					.map(id -> customers.submit(() -> as(shopper).post("/api/orders/" + id + "/pay").statusCode())).toList();
+			Thread.sleep(1000);
+			long before = System.nanoTime();
+			given().get("/api/products").then().statusCode(200);
+			long millis = Duration.ofNanos(System.nanoTime() - before).toMillis();
+			assertTrue(millis < 1500, "The product page took " + millis + " ms");
+			List<Integer> answers = new java.util.ArrayList<>();
+			for (Future<Integer> answer : paying) {
+				answers.add(answer.get());
+			}
+			assertTrue(answers.contains(200) && answers.contains(503), answers.toString());
+		} finally {
+			customers.shutdownNow();
+		}
 	}
 
 	@Test
