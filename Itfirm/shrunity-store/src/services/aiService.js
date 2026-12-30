@@ -2,7 +2,7 @@ import { api } from './api';
 import { USE_MOCK_DATA } from '../config';
 import { wait } from '../utils/format';
 import { isSoldOut } from '../utils/stock';
-import { mockRecommend } from './mockStylist';
+import { mockRecommend, parsePreferences } from './mockStylist';
 import { productService } from './productService';
 
 // Demo stylist, picking from the real catalogue when it is reachable so the suggested products can be opened and bought.
@@ -21,18 +21,20 @@ export const aiService = {
       await wait(600);
       return mockRecommend(payload);
     }
+    // The backend reads the budget itself
+    const preferences = { ...payload.preferences, ...parsePreferences(payload.message) };
     try {
-      const { data } = await api.post('/ai/recommendations', payload, { timeout: 30000 });
+      const { data } = await api.post('/ai/recommendations', { ...payload, preferences }, { timeout: 120000 }); // the backend gives up sooner
       return {
         reply: data?.reply || '',
         products: data?.products ?? [],
-        preferences: data?.preferences ?? payload.preferences,
+        preferences: data?.preferences ?? preferences,
         isMock: false,
       };
     } catch (error) {
-      // Backend down, erroring, or without an AI endpoint yet (401 signed out, 404 signed in): use the demo stylist.
+      // Backend down, or its AI is off, busy or over its limit: use the demo stylist.
       const status = error.response?.status;
-      if (!status || status >= 500 || status === 401 || status === 404) {
+      if (!status || status >= 500) {
         return demoRecommend(payload);
       }
       throw error;

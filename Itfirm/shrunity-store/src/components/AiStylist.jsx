@@ -78,7 +78,11 @@ export default function AiStylist() {
     setInput('');
     setSending(true);
     try {
-      const history = [...messages, userMsg].slice(-10).map(({ role, text: content }) => ({ role, content }));
+      const history = [...messages, userMsg].slice(-10).map(({ role, text: content, products }) => ({
+        role,
+        // So that "the first one" makes sense to the AI
+        content: products?.length ? `${content}\n(Products shown: ${products.map((p) => p.name).join(', ')})` : content,
+      }));
       const res = await aiService.recommend({ message, preferences: prefs, history });
       setPrefs(res.preferences || prefs);
       setMessages((m) => [...m, { id: `a${Date.now()}`, role: 'assistant', text: res.reply, products: res.products, isMock: res.isMock }]);
@@ -109,13 +113,13 @@ export default function AiStylist() {
             {messages.map((m) => (
               <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : ''}>
                 <div className={`max-w-[92%] space-y-3 rounded-2xl px-3.5 py-2.5 text-sm ${m.role === 'user' ? 'bg-ink text-white' : m.error ? 'bg-red-50 text-red-900' : 'bg-white'}`}>
-                  <p>{m.text}</p>
+                  <p className="whitespace-pre-line break-words">{m.text}</p>
                   {m.products?.length > 0 && (
                     <ul className="space-y-2">
                       {m.products.map((p) => <RecommendedProduct key={p.id} product={p} defaultSize={prefs.size} />)}
                     </ul>
                   )}
-                  {m.isMock && <p className="text-xs text-ink-mute">Demo suggestions: the AI service isn't connected.</p>}
+                  {m.isMock && <p className="text-xs text-ink-mute">Simple suggestions: Luna&apos;s AI isn&apos;t available right now.</p>}
                 </div>
               </div>
             ))}
@@ -134,6 +138,7 @@ export default function AiStylist() {
             <input id="stylist-input" ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Occasion, budget, size…" maxLength={500} className="field flex-1 py-2.5" />
             <button type="submit" disabled={sending || !input.trim()} aria-label="Send message" className="btn btn-primary h-11 w-11 shrink-0 p-0"><Send className="h-4 w-4" /></button>
           </form>
+          <p className="bg-white px-3 pb-3 text-xs text-ink-mute">Luna is an AI and can be wrong. Please don&apos;t share personal details.</p>
         </section>
       )}
 

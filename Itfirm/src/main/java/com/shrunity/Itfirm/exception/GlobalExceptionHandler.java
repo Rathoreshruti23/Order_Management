@@ -61,6 +61,13 @@ public class GlobalExceptionHandler { //makes this class a global error handler.
                 HttpStatus.SERVICE_UNAVAILABLE);
     }
 
+    @ExceptionHandler(StylistUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleStylistUnavailable(StylistUnavailableException ex) {
+        LoggerFactory.getLogger(GlobalExceptionHandler.class).warn("Luna's AI didn't answer: {}{}", ex.getMessage(),
+                ex.getCause() == null ? "" : " (" + ex.getCause().getMessage() + ")");
+        return new ResponseEntity<>(Map.of("error", "Luna's AI isn't available right now."), HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
     @ExceptionHandler(EmailsOffException.class)
     public ResponseEntity<Map<String, String>> handleEmailsOff(EmailsOffException ex) {
         return new ResponseEntity<>(Map.of("error", ex.getMessage()), HttpStatus.SERVICE_UNAVAILABLE);

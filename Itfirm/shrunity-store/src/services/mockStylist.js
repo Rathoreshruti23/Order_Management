@@ -39,7 +39,7 @@ export function parsePreferences(text) {
   if (budget) {
     let n = Number(budget[1].replace(/,/g, ''));
     if (budget[2]) n *= 1000;
-    if (n > 0) prefs.budget = n;
+    if (n > 0) prefs.budget = Math.min(Math.round(n), 1e7);
   }
   const size = t.match(/\bsize\s*(?:is\s*)?(xs|xl|s|m|l)\b/) || t.match(/^\s*(xs|xl|s|m|l)\s*$/);
   if (size) prefs.size = size[1].toUpperCase();
