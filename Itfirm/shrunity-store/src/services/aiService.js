@@ -30,9 +30,9 @@ export const aiService = {
         isMock: false,
       };
     } catch (error) {
-      // Backend down, erroring, or without an AI endpoint yet (401 signed out, 404 signed in): use the demo stylist.
+      // Backend down, or its AI is off, busy or over its limit: use the demo stylist.
       const status = error.response?.status;
-      if (!status || status >= 500 || status === 401 || status === 404) {
+      if (!status || status >= 500) {
         return demoRecommend(payload);
       }
       throw error;

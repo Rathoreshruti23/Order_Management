@@ -50,7 +50,7 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/orders`, `/newsletter` and the admin calls. The other calls below are not built yet.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/orders`, `/newsletter`, `/ai/recommendations` and the admin calls.
 
 | Call | Request | Response |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `PUT /admin/orders/{id}/return` (admin) | `{ status, note, restock, upiId }` | the updated order. `status` is one of `orderReturn.nextStatuses`; declining needs a `note`, and `Refunded` needs the `upiId` the money was sent to if it was paid in cash |
 | `GET /admin/orders` (admin) | `status, page, size` | `{ content, page, totalPages, totalElements }` |
 | `PUT /admin/orders/{id}/status` (admin) | `{ status }` | the updated order |
-| `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences? }` |
+| `POST /ai/recommendations` | `{ message, preferences, history }` | `{ reply, products, preferences }`, or 503 when the AI is off, busy or over its limit |
 | `POST /newsletter/subscribe` | `{ email }` | 202, whether or not the address is on the list; the emailed link is `/newsletter/confirm#token=...` |
 | `POST /newsletter/confirm` | `{ token }` | 204 |
 | `POST /newsletter/unsubscribe` | `{ token }` | 204, or 400 if the link matches nobody; the link in each newsletter is `/newsletter/unsubscribe#token=...` |
@@ -96,7 +96,7 @@ Backend notes:
 - Price orders from your own catalogue. The frontend never sends prices.
 - Enable CORS for `http://localhost:5173` (and `http.cors(Customizer.withDefaults())` if Spring Security is on).
 - The JWT is kept in browser storage ("Remember me" = localStorage, otherwise sessionStorage). For production, consider an httpOnly SameSite cookie instead.
-- The AI provider key stays on the server; the frontend only calls `/ai/recommendations`. If that call fails (network or 5xx), the widget falls back to the clearly labelled demo stylist.
+- The AI provider key stays on the server; the frontend only calls `/ai/recommendations`. If that call fails (network or 5xx), the widget falls back to the clearly labelled demo stylist. To turn the AI on, start the backend with `AI_API_KEY`, a free Gemini key from https://aistudio.google.com. Free limits and data use are Google's: chats may be used to improve its products. For another service with the same API (Groq, Ollama), also set `AI_API_URL` and `AI_MODEL`. `AI_VISITOR_LIMIT` (20 an hour) and `AI_DAILY_LIMIT` (200) cap the messages; visitors who aren't signed in are told apart by IP address, so behind a proxy also set `SERVER_FORWARD_HEADERS_STRATEGY=native`.
 
 ## Images
 

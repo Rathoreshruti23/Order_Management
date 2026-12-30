@@ -12,7 +12,7 @@ const PAGES = {
   },
   privacy: {
     title: 'Privacy Policy',
-    body: ['We collect only the details needed to process your orders and run your account. This page is a placeholder: add your full privacy policy here.'],
+    body: ['We collect only the details needed to process your orders and run your account. Messages to Luna, our AI stylist, are sent to an AI provider, which may use them to improve its products. This page is a placeholder: add your full privacy policy here.'],
   },
   terms: {
     title: 'Terms of Use',
