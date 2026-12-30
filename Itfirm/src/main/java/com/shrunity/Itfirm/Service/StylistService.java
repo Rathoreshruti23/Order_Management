@@ -15,12 +15,16 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** Luna: an AI model answers, but only picks products from our own catalogue. */
@@ -33,6 +37,19 @@ public class StylistService {
     private static final int MAX_PRODUCTS = 4;
     private static final int MAX_TURNS = 10;
     private static final int MAX_TURN_LENGTH = 1500;
+    private static final int CHEAPEST = 5;
+
+    private static final String AMOUNT = "(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]{0,9}(?:\\.\\d{1,2})?)\\s*(k\\b)?";
+    /** "under 3000", "₹3,000", "3k", "3000 rupees", "3000 tak" or just "3000". */
+    private static final Pattern BUDGET = Pattern.compile(
+            "\\b(?:under|below|within|less than|up ?to|max(?:imum)?|budget(?: is| of)?)\\s*:?\\s*" + AMOUNT
+                    + "|(?:₹|\\brs\\.?|\\binr)\\s*(\\d[\\d,]{0,9}(?:\\.\\d{1,2})?)\\s*(k\\b)?"
+                    + "|\\b(\\d[\\d,]{0,9}(?:\\.\\d{1,2})?)\\s*(k\\b|rs\\b|rupees|rupaye|max\\b|or less|tak\\b|se kam|ke andar)"
+                    + "|^\\s*(\\d[\\d,]{2,9})\\s*$");
+    private static final Pattern NO_BUDGET = Pattern.compile(
+            "\\b(?:no|any|without a?)\\s*(?:budget|price limit)|budget (?:doesn't|does not|isn't|is not|no)\\b");
+    private static final Pattern PRODUCT_IDS = Pattern.compile("\\s*\\((?:ID:?\\s*#?|#)\\d+\\)", Pattern.CASE_INSENSITIVE);
+
     // More would make every message slow, and use up the free allowance
     private static final int MAX_CATALOGUE = 150;
 
@@ -43,17 +60,24 @@ public class StylistService {
 
             Rules:
             - Suggest only products from the list, by their ID, and at most %d. Never invent one.
-            - Respect the shopper's budget, which is per product unless they say it is for everything, and their size.
-            - If nothing fits, say so and offer the closest option. Suggest nothing if you first need to know more.
-            - Write 1 to 3 short, warm sentences in the shopper's language, as plain text. Say why the picks suit \
+            - Never suggest a product that costs more than the shopper's budget, or isn't in stock in their size.
+            - If nothing fits, say so and offer the closest option.
+            - If they only greet you, or you first need to know more, suggest nothing: productIds is [].
+            - Always write a reply: 1 to 3 short, warm sentences in the shopper's language, as plain text, never a list. Say why the picks suit \
             them. Don't write IDs or prices: the shopper sees a card with the name, photo and price of each product.
             - Ask at most one question, and none they have already answered.
 
-            Answer with only a JSON object:
-            {"reply": "your message", "productIds": [1, 2], "preferences": {"occasion": null, "budget": null, "size": null, "style": null}}
-            In preferences, put what you know from the whole chat, or null. occasion is one of party, office, casual, \
-            wedding, vacation. budget is a number of rupees. size is like M. style is one word.
+            Answer with only a JSON object. For example, if the shopper only says hello:
+            {"reply": "Hello! What are you shopping for today?", "productIds": []}
+            Or if products 12 and 7 suit what they asked for:
+            {"reply": "why these two suit them", "productIds": [12, 7]}
             """.formatted(MAX_PRODUCTS);
+
+    /** The JSON schema of an answer. */
+    private static final Map<String, Object> ANSWER = Map.of("type", "object",
+            "properties", Map.of("reply", Map.of("type", "string"),
+                    "productIds", Map.of("type", "array", "items", Map.of("type", "integer"))),
+            "required", List.of("reply", "productIds"));
 
     private final AiClient ai;
     private final StylistLimits limits;
@@ -72,17 +96,50 @@ public class StylistService {
         }
         try {
             limits.count(visitor, Instant.now());
-            Map<Long, StoreProductResponse> catalogue = catalogue();
-            return read(ai.askForJson(messages(request, catalogue)), catalogue, checked(request.preferences()));
+            StylistPreferences known = checked(request.preferences());
+            String message = request.message().toLowerCase(Locale.ROOT);
+            Integer said = budget(message);
+            if (said != null || NO_BUDGET.matcher(message).find()) {
+                known = new StylistPreferences(known.occasion(), said, known.size(), known.style());
+            }
+            Map<Long, StoreProductResponse> catalogue = catalogue(known.budget());
+            return read(ai.askForJson(messages(request, known, catalogue), ANSWER), catalogue, known);
         } finally {
             places.release();
         }
     }
 
-    /** What can be bought now, by ID. The best rated ones if there are too many. */
-    private Map<Long, StoreProductResponse> catalogue() {
-        return productService.list(new StoreProductService.Filter(null, null, "rating", null, null, null, null)).stream()
-                .filter(p -> !sizes(p).isEmpty()).limit(MAX_CATALOGUE)
+    /** The budget in a message, in rupees, or null. Small models often overlook it. */
+    static Integer budget(String message) {
+        Matcher found = BUDGET.matcher(message);
+        if (!found.find()) {
+            return null;
+        }
+        for (int i = 1; i <= found.groupCount(); i++) {
+            if (found.group(i) != null) {
+                double amount = Double.parseDouble(found.group(i).replace(",", ""));
+                boolean thousands = i < found.groupCount() && "k".equals(found.group(i + 1));
+                int budget = (int) Math.min(amount * (thousands ? 1000 : 1), 10_000_000);
+                return budget > 0 ? budget : null;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * What can be bought now within the budget, by ID, or the cheapest products if nothing is. The best rated ones if
+     * there are too many.
+     */
+    private Map<Long, StoreProductResponse> catalogue(Integer budget) {
+        List<StoreProductResponse> inStock = productService
+                .list(new StoreProductService.Filter(null, null, "rating", null, null, null, null)).stream()
+                .filter(p -> !sizes(p).isEmpty()).toList();
+        List<StoreProductResponse> offered = inStock.stream()
+                .filter(p -> budget == null || p.salePrice() <= budget).toList();
+        if (offered.isEmpty()) {
+            offered = inStock.stream().sorted(Comparator.comparingInt(StoreProductResponse::salePrice)).limit(CHEAPEST).toList();
+        }
+        return offered.stream().limit(MAX_CATALOGUE)
                 .collect(Collectors.toMap(StoreProductResponse::id, p -> p, (a, b) -> a, LinkedHashMap::new));
     }
 
@@ -95,7 +152,8 @@ public class StylistService {
                 .anyMatch(s -> s.size().equals(size) && s.quantity() > 0)).toList();
     }
 
-    private List<AiClient.Message> messages(StylistRequest request, Map<Long, StoreProductResponse> catalogue) {
+    private List<AiClient.Message> messages(StylistRequest request, StylistPreferences known,
+                                            Map<Long, StoreProductResponse> catalogue) {
         StringBuilder instructions = new StringBuilder(INSTRUCTIONS)
                 .append("\nProducts: ID | name | category | price in rupees | sizes in stock | colours | good for | description\n");
         for (StoreProductResponse p : catalogue.values()) {
@@ -103,14 +161,21 @@ public class StylistService {
                     String.join(", ", sizes(p)), colours(p), String.join(", ", p.tags()), shorten(p.description(), 200)
             ).replace('\n', ' ')).append('\n');
         }
-        StylistPreferences known = checked(request.preferences());
-        instructions.append("\nKnown from earlier in the chat: occasion %s, budget %s, size %s, style %s.\n"
-                .formatted(known.occasion(), known.budget(), known.size(), known.style()));
+        instructions.append(known(known));
 
         List<AiClient.Message> messages = new ArrayList<>();
         messages.add(new AiClient.Message("system", instructions.toString()));
         messages.addAll(turns(request));
         return messages;
+    }
+
+    private static String known(StylistPreferences p) {
+        List<String> facts = new ArrayList<>();
+        if (p.occasion() != null) facts.add("occasion " + p.occasion());
+        if (p.budget() != null) facts.add("budget " + p.budget() + " rupees");
+        if (p.size() != null) facts.add("size " + p.size());
+        if (p.style() != null) facts.add("style " + p.style());
+        return facts.isEmpty() ? "" : "\nThe shopper told you: " + String.join(", ", facts) + ".\n";
     }
 
     /** Colours that aren't sold out. */
@@ -147,7 +212,7 @@ public class StylistService {
         } catch (JsonProcessingException | StringIndexOutOfBoundsException e) {
             throw new StylistUnavailableException("The AI service didn't answer in JSON", e);
         }
-        String reply = root.path("reply").asText("").strip();
+        String reply = PRODUCT_IDS.matcher(root.path("reply").asText("")).replaceAll("").strip();
         if (reply.isEmpty()) {
             throw new StylistUnavailableException("The AI service answered without a reply", null);
         }
@@ -158,17 +223,10 @@ public class StylistService {
                 products.add(product);
             }
         }
-        JsonNode p = root.path("preferences");
-        StylistPreferences latest = checked(new StylistPreferences(p.path("occasion").asText(null),
-                p.path("budget").asInt(0), p.path("size").asText(null), p.path("style").asText(null)));
-        return new StylistResponse(shorten(reply, 1000), List.copyOf(products), new StylistPreferences(
-                latest.occasion() != null ? latest.occasion() : known.occasion(),
-                latest.budget() != null ? latest.budget() : known.budget(),
-                latest.size() != null ? latest.size() : known.size(),
-                latest.style() != null ? latest.style() : known.style()));
+        return new StylistResponse(shorten(reply, 1000), List.copyOf(products), known);
     }
 
-    /** Without anything we don't expect: they come from the browser or the AI. */
+    /** Without anything we don't expect: they come from the browser and go into the instructions. */
     private static StylistPreferences checked(StylistPreferences p) {
         if (p == null) {
             return new StylistPreferences(null, null, null, null);
@@ -176,8 +234,8 @@ public class StylistService {
         return new StylistPreferences(
                 p.occasion() != null && OCCASIONS.contains(p.occasion()) ? p.occasion() : null,
                 p.budget() != null && p.budget() > 0 ? p.budget() : null,
-                p.size() != null && p.size().matches("[A-Za-z0-9]{1,8}") && !p.size().equals("null") ? p.size() : null,
-                p.style() != null && p.style().matches("[\\p{L}-]{1,30}") && !p.style().equals("null") ? p.style() : null);
+                p.size() != null && p.size().matches("[A-Za-z0-9]{1,8}") ? p.size() : null,
+                p.style() != null && p.style().matches("[\\p{L}-]{1,30}") ? p.style() : null);
     }
 
     private static String shorten(String text, int length) {

@@ -34,13 +34,14 @@ public class AiClient {
                     @Value("${app.ai.key:}") String key,
                     @Value("${app.ai.url:https://generativelanguage.googleapis.com/v1beta/openai}") String url,
                     @Value("${app.ai.model:gemini-flash-latest}") String model,
-                    @Value("${app.ai.reasoning-effort:low}") String reasoningEffort) {
+                    @Value("${app.ai.reasoning-effort:low}") String reasoningEffort,
+                    @Value("${app.ai.timeout-seconds:20}") int timeoutSeconds) {
         this.available = !key.isBlank();
         this.model = model.trim();
         this.reasoningEffort = reasoningEffort.trim();
         SimpleClientHttpRequestFactory timeouts = new SimpleClientHttpRequestFactory();
         timeouts.setConnectTimeout(Duration.ofSeconds(5));
-        timeouts.setReadTimeout(Duration.ofSeconds(20)); // the storefront waits 30
+        timeouts.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
         this.http = builder.baseUrl(url.trim()).requestFactory(timeouts)
                 .defaultHeaders(h -> h.setBearerAuth(key.trim())).build();
     }
@@ -49,10 +50,11 @@ public class AiClient {
         return available;
     }
 
-    /** Returns the model's answer, which should be a JSON object if the messages ask for one. */
-    public String askForJson(List<Message> messages) {
+    /** Returns the model's answer: JSON that should follow the schema, though not every service sees to that. */
+    public String askForJson(List<Message> messages, Map<String, Object> schema) {
         Map<String, Object> body = new HashMap<>(Map.of("model", model, "messages", messages, "max_tokens", 4000,
-                "response_format", Map.of("type", "json_object")));
+                "response_format", Map.of("type", "json_schema",
+                        "json_schema", Map.of("name", "answer", "schema", schema))));
         if (!reasoningEffort.isEmpty()) {
             body.put("reasoning_effort", reasoningEffort);
         }

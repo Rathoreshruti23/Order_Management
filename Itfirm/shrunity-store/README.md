@@ -96,7 +96,21 @@ Backend notes:
 - Price orders from your own catalogue. The frontend never sends prices.
 - Enable CORS for `http://localhost:5173` (and `http.cors(Customizer.withDefaults())` if Spring Security is on).
 - The JWT is kept in browser storage ("Remember me" = localStorage, otherwise sessionStorage). For production, consider an httpOnly SameSite cookie instead.
-- The AI provider key stays on the server; the frontend only calls `/ai/recommendations`. If that call fails (network or 5xx), the widget falls back to the clearly labelled demo stylist. To turn the AI on, start the backend with `AI_API_KEY`, a free Gemini key from https://aistudio.google.com. Free limits and data use are Google's: chats may be used to improve its products. For another service with the same API (Groq, Ollama), also set `AI_API_URL` and `AI_MODEL`. `AI_VISITOR_LIMIT` (20 an hour) and `AI_DAILY_LIMIT` (200) cap the messages; visitors who aren't signed in are told apart by IP address, so behind a proxy also set `SERVER_FORWARD_HEADERS_STRATEGY=native`.
+- The AI provider key stays on the server; the frontend only calls `/ai/recommendations`. If that call fails (network or 5xx), the widget falls back to the clearly labelled demo stylist. To turn the AI on, start the backend with `AI_API_KEY`, a free Gemini key from https://aistudio.google.com. Free limits and data use are Google's: chats may be used to improve its products. For another service with the same API (Ollama, or Groq with a model that supports structured outputs), also set `AI_API_URL` and `AI_MODEL`. `AI_VISITOR_LIMIT` (20 an hour) and `AI_DAILY_LIMIT` (200) cap the messages; visitors who aren't signed in are told apart by IP address, so behind a proxy also set `SERVER_FORWARD_HEADERS_STRATEGY=native`.
+
+### Luna with Ollama (free, no key)
+
+[Ollama](https://ollama.com) runs an AI model on the computer the backend runs on. Install it, run `ollama pull llama3.2` (2 GB), and start the backend with:
+
+| Variable | Value |
+|---|---|
+| `AI_API_KEY` | `ollama` (any word) |
+| `AI_API_URL` | `http://localhost:11434/v1` |
+| `AI_MODEL` | `llama3.2` |
+| `AI_REASONING_EFFORT` | empty |
+| `AI_TIMEOUT_SECONDS` | `90` |
+
+Answers take several seconds, the first one longest. With many more products than the demo ones, also start Ollama with `OLLAMA_CONTEXT_LENGTH=16384`, or it cuts off part of the list. Small models are less precise than Gemini; try a larger one if the computer can run it.
 
 ## Images
 
