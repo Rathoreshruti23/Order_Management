@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, LogOut, Mail, Menu, Package, Search, ShoppingBag, Star, Tags, Truck, User, X } from 'lucide-react';
+import { ChevronDown, Heart, LogOut, Mail, Menu, Package, Search, ShoppingBag, Star, Tags, Truck, User, X } from 'lucide-react';
 import { BRAND_NAME } from '../config';
 import { categories } from '../data/categories';
 import { useAuth } from '../context/AuthContext';
@@ -109,6 +109,7 @@ export default function Navbar() {
               <Link to="/signup" className="btn btn-primary">Sign Up</Link>
             </div>
           )}
+          <Link to="/wishlist" className="rounded-full p-2.5 hover:bg-blush-100" aria-label="Wishlist"><Heart className="h-6 w-6" aria-hidden="true" /></Link>
           <Link to="/cart" className="relative rounded-full p-2.5 hover:bg-blush-100" aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`}>
             <ShoppingBag className="h-6 w-6" aria-hidden="true" />
             {count > 0 && (

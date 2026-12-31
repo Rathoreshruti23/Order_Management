@@ -20,6 +20,7 @@ import AdminNewsletter from './pages/AdminNewsletter';
 import AdminReviews from './pages/AdminReviews';
 import NewsletterLink from './pages/NewsletterLink';
 import InfoPage from './pages/InfoPage';
+import Wishlist from './pages/Wishlist';
 import NotFound from './pages/NotFound';
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="products" element={<Products />} />
         <Route path="products/:id" element={<ProductDetails />} />
         <Route path="cart" element={<Cart />} />
+        <Route path="wishlist" element={<Wishlist />} />
         <Route path="checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
         <Route path="signin" element={<SignIn />} />
         <Route path="signup" element={<SignUp />} />

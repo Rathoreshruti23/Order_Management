@@ -50,7 +50,7 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/orders`, `/newsletter`, `/ai/recommendations`, the reviews and the admin calls.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/wishlist`, `/orders`, `/newsletter`, `/ai/recommendations`, the reviews and the admin calls.
 
 | Call | Request | Response |
 | --- | --- | --- |
@@ -74,6 +74,9 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `POST /admin/images` (admin) | multipart form, the photo as `file` | `{ image }`, to save as the product's `image` |
 | `GET /images/{id}` | | the photo |
 | `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp, available` |
+| `GET /wishlist` | Bearer token | `[productId]`, oldest first |
+| `POST /wishlist` | `{ productIds }` to add | the whole wishlist |
+| `DELETE /wishlist/{productId}` | Bearer token | 204 |
 | `POST /orders` | `{ items, shippingAddress, paymentMethod }`, method `COD` or `ONLINE` | `Order`. An `ONLINE` one is `Awaiting payment` and is cancelled if not paid within 30 minutes |
 | `GET /orders/payment-methods` | | `["COD", "ONLINE"]`, or only `COD` if the backend has no Razorpay keys |
 | `POST /orders/{id}/pay` | | `{ order, checkout }` to open Razorpay's window; `checkout` is null if nothing is left to pay |
