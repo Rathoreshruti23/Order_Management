@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +51,8 @@ class ReviewApiTests {
 	private OrderRepository orderRepository;
 	@Autowired
 	private ReviewService reviewService;
+	@Autowired
+	private TransactionTemplate transaction;
 
 	private String asha;
 	private String admin;
@@ -214,6 +217,18 @@ class ReviewApiTests {
 			pool.shutdown();
 		}
 		expectScore(4, 4);
+	}
+
+	@Test
+	void changingAProductKeepsARatingSavedMeanwhile() {
+		order("asha@example.com", dress, OrderStatus.DELIVERED);
+		transaction.executeWithoutResult(t -> {
+			Product p = productRepository.findById(dress).orElseThrow();
+			review(asha, Map.of("rating", 5)).statusCode(200);
+			p.setPrice(2500);
+		});
+		given().get("/api/products/" + dress).then().body("price", equalTo(2500));
+		expectScore(5, 1);
 	}
 
 	@Test
