@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, Heart, LogOut, Mail, Menu, Package, Search, ShoppingBag, Star, Tags, Ticket, Truck, User, X } from 'lucide-react';
+import { BarChart3, ChevronDown, Heart, LogOut, Mail, Menu, Package, Search, ShoppingBag, Star, Tags, Ticket, Truck, User, X } from 'lucide-react';
 import { BRAND_NAME } from '../config';
 import { categories } from '../data/categories';
 import { useAuth } from '../context/AuthContext';
@@ -58,6 +58,7 @@ function UserMenu() {
         <div role="menu" className="absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-ink/10 bg-white py-1 text-sm shadow-lg">
           <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><User className="h-4 w-4" />Profile</Link>
           <Link role="menuitem" to="/orders" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><Package className="h-4 w-4" />Orders</Link>
+          {user?.admin && <Link role="menuitem" to="/admin/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><BarChart3 className="h-4 w-4" />Dashboard</Link>}
           {user?.admin && <Link role="menuitem" to="/admin/products" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><Tags className="h-4 w-4" />Manage products</Link>}
           {user?.admin && <Link role="menuitem" to="/admin/orders" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><Truck className="h-4 w-4" />Manage orders</Link>}
           {user?.admin && <Link role="menuitem" to="/admin/coupons" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><Ticket className="h-4 w-4" />Coupons</Link>}

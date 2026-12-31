@@ -27,6 +27,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "orders", indexes = {@Index(name = "idx_orders_payment_check_at", columnList = "paymentCheckAt"),
+        @Index(name = "idx_orders_created_at", columnList = "createdAt"),
         @Index(name = "idx_orders_coupon_code", columnList = "couponCode")})
 @Getter
 @Setter

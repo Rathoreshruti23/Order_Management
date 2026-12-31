@@ -49,6 +49,33 @@ public interface OrderRepository extends JpaRepository<CustomerOrder, Long> {
 
     long countByCouponCodeAndStatusNot(String couponCode, String status);
 
+    long countByStatus(String status);
+
+    long countByOrderReturnStatusIn(Collection<String> statuses);
+
+    /** What the dashboard needs of an order. returnStatus and refund are null without a return. */
+    record Sale(Instant createdAt, int total, String returnStatus, Integer refund) {
+    }
+
+    @Query("select new com.shrunity.Itfirm.Repository.OrderRepository$Sale(o.createdAt, o.total,"
+            + " o.orderReturn.status, o.orderReturn.refund)"
+            + " from CustomerOrder o where o.status in :statuses and o.createdAt >= :from and o.createdAt < :to")
+    List<Sale> findSales(Collection<String> statuses, Instant from, Instant to);
+
+    /** pieces leaves out the ones that were sent back. name and image are as they were when ordered. */
+    record SoldProduct(Long productId, String name, String image, long pieces) {
+    }
+
+    @Query("select new com.shrunity.Itfirm.Repository.OrderRepository$SoldProduct(i.productId, max(i.name), max(i.image),"
+            + " sum(i.quantity - case when o.orderReturn.status in :returned then coalesce(i.returnQuantity, 0) else 0 end))"
+            + " from CustomerOrder o join o.items i"
+            + " where o.status in :statuses and o.createdAt >= :from and o.createdAt < :to group by i.productId"
+            + " having sum(i.quantity - case when o.orderReturn.status in :returned then coalesce(i.returnQuantity, 0) else 0 end) > 0"
+            + " order by sum(i.quantity - case when o.orderReturn.status in :returned then coalesce(i.returnQuantity, 0) else 0 end) desc,"
+            + " i.productId")
+    List<SoldProduct> findBestSellers(Collection<String> statuses, Collection<String> returned, Instant from, Instant to,
+                                      Limit limit);
+
     // Locked, so a customer cancelling and an admin shipping at the same moment can't both succeed
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from CustomerOrder o where o.id = :id")

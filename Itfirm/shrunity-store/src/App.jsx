@@ -13,6 +13,7 @@ import ConfirmEmail from './pages/ConfirmEmail';
 import ResetPassword from './pages/ResetPassword';
 import Profile from './pages/Profile';
 import Orders from './pages/Orders';
+import AdminDashboard from './pages/AdminDashboard';
 import AdminOrders from './pages/AdminOrders';
 import AdminProducts from './pages/AdminProducts';
 import AdminProductForm from './pages/AdminProductForm';
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
         <Route path="admin/products/new" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
         <Route path="admin/products/:id" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
+        <Route path="admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="admin/coupons" element={<AdminRoute><AdminCoupons /></AdminRoute>} />
         <Route path="admin/newsletter" element={<AdminRoute><AdminNewsletter /></AdminRoute>} />
         <Route path="admin/reviews" element={<AdminRoute><AdminReviews /></AdminRoute>} />
