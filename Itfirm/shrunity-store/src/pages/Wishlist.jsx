@@ -7,7 +7,7 @@ import { useProducts } from '../hooks/useProducts';
 
 export default function Wishlist() {
   const { status } = useAuth();
-  const { ids, restoring } = useWishlist();
+  const { ids, restoring, failed, retry: retryWishlist } = useWishlist();
   const { data, loading, error, retry } = useProducts();
   const location = useLocation();
 
@@ -23,6 +23,8 @@ export default function Wishlist() {
       <div className="mt-8">
         {error ? (
           <ErrorState message={error} onRetry={retry} />
+        ) : failed ? (
+          <ErrorState message="We couldn't load your wishlist." onRetry={retryWishlist} />
         ) : loading || (restoring && !products.length) ? (
           <ProductSkeletons />
         ) : products.length === 0 ? (
