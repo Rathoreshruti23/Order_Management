@@ -10,7 +10,7 @@ import { validateEmail, validateSignIn } from '../utils/validators';
 
 export function destinationFrom(location) {
   const from = location.state?.from;
-  return from?.pathname ? `${from.pathname}${from.search || ''}` : '/';
+  return from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : '/';
 }
 
 export default function SignIn() {

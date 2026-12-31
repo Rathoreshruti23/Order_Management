@@ -1,5 +1,4 @@
-// SAMPLE testimonials for layout purposes only. Replace with real reviews from your API
-// before launch.
+// SAMPLE reviews for the home page, used only with VITE_USE_MOCK_DATA=true.
 export const reviews = [
   { id: 1, name: 'Ananya S.', city: 'Indore', rating: 5, text: 'The wrap dress fits the way the size chart says it will. Fabric feels better than the price suggests.' },
   { id: 2, name: 'Meera K.', city: 'Pune', rating: 5, text: 'Ordered the kurta set for a family function and got compliments all evening. Delivery was quick.' },

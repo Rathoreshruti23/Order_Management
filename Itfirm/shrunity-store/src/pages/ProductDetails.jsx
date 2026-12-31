@@ -3,9 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Heart, Minus, Plus } from 'lucide-react';
 import SafeImage from '../components/SafeImage';
 import Rating from '../components/Rating';
+import ProductReviews from '../components/ProductReviews';
 import ProductGrid from '../components/ProductGrid';
 import { ErrorState, PageLoader } from '../components/StateViews';
 import { ALL_SIZES } from '../data/products';
+import { USE_MOCK_DATA } from '../config';
 import { useProduct, useProducts } from '../hooks/useProducts';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
@@ -32,6 +34,7 @@ function Details({ product }) {
   const navigate = useNavigate();
   const [size, setSize] = useState('');
   const [color, setColor] = useState(() => firstColor(product));
+  const [score, setScore] = useState({ rating: product.rating, reviewCount: product.reviewCount });
   const [wantedQty, setQty] = useState(1);
   const discount = discountPercent(product.price, product.salePrice);
   const soldOut = isSoldOut(product);
@@ -57,7 +60,7 @@ function Details({ product }) {
         <div className="flex flex-col gap-5">
           <div>
             <h1 className="text-4xl font-semibold sm:text-5xl">{product.name}</h1>
-            <Rating value={product.rating} count={product.reviewCount} className="mt-3" />
+            <Rating value={score.rating} count={score.reviewCount} className="mt-3" />
           </div>
           <p className="flex items-baseline gap-3">
             <span className="text-2xl font-semibold">{formatINR(product.salePrice)}</span>
@@ -112,6 +115,7 @@ function Details({ product }) {
           </div>
         </div>
       </div>
+      {!USE_MOCK_DATA && <ProductReviews productId={product.id} onScore={setScore} />}
       <Related product={product} />
     </>
   );

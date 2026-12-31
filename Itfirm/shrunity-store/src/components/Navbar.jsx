@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, LogOut, Mail, Menu, Package, Search, ShoppingBag, Tags, Truck, User, X } from 'lucide-react';
+import { ChevronDown, LogOut, Mail, Menu, Package, Search, ShoppingBag, Star, Tags, Truck, User, X } from 'lucide-react';
 import { BRAND_NAME } from '../config';
 import { categories } from '../data/categories';
 import { useAuth } from '../context/AuthContext';
@@ -61,6 +61,7 @@ function UserMenu() {
           {user?.admin && <Link role="menuitem" to="/admin/products" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><Tags className="h-4 w-4" />Manage products</Link>}
           {user?.admin && <Link role="menuitem" to="/admin/orders" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><Truck className="h-4 w-4" />Manage orders</Link>}
           {user?.admin && <Link role="menuitem" to="/admin/newsletter" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><Mail className="h-4 w-4" />Newsletter</Link>}
+          {user?.admin && <Link role="menuitem" to="/admin/reviews" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-blush-50"><Star className="h-4 w-4" />Reviews</Link>}
           <button role="menuitem" type="button" onClick={() => { setOpen(false); signOut(); navigate('/'); }} className="flex w-full items-center gap-2 px-4 py-2.5 text-left hover:bg-blush-50"><LogOut className="h-4 w-4" />Sign out</button>
         </div>
       )}
