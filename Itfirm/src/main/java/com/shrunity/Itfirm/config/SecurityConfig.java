@@ -50,8 +50,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Error pages must be reachable, or every 403/404/500 turns into a 401
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/api/auth/me", "/api/auth/resend-confirmation").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/images/**").permitAll()
+                        .requestMatchers("/api/auth/me", "/api/auth/resend-confirmation",
+                                "/api/products/*/reviews/mine").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/images/**",
+                                "/api/reviews/latest").permitAll()
                         .requestMatchers("/api/auth/**", "/api/newsletter/**", "/api/ai/**",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

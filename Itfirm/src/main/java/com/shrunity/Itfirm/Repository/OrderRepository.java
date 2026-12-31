@@ -30,6 +30,10 @@ public interface OrderRepository extends JpaRepository<CustomerOrder, Long> {
     @Query("select o.id from CustomerOrder o where o.paymentCheckAt <= :now order by o.paymentCheckAt")
     List<Long> findDueForPaymentCheck(Instant now, Limit limit);
 
+    @Query("select count(o) > 0 from CustomerOrder o join o.items i"
+            + " where o.user.id = :userId and i.productId = :productId and o.status = :status")
+    boolean existsWithProduct(Long userId, Long productId, String status);
+
     // Locked, so a customer cancelling and an admin shipping at the same moment can't both succeed
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from CustomerOrder o where o.id = :id")

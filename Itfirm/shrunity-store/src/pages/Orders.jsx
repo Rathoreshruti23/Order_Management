@@ -98,6 +98,7 @@ export default function Orders() {
                     <li key={i} className="flex items-center gap-3 text-sm">
                       <SafeImage src={it.image} alt={it.name} className="h-16 w-12 rounded-lg" />
                       <span className="flex-1">{it.name}<span className="block text-ink-soft">Size {it.size}, {it.color}, qty {it.quantity}</span></span>
+                      {o.status === 'Delivered' && it.productId && <Link to={`/products/${it.productId}#reviews`} className="underline underline-offset-4 hover:text-blush-600">Review<span className="sr-only"> {it.name}</span></Link>}
                     </li>
                   ))}
                 </ul>

@@ -50,7 +50,7 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/orders`, `/newsletter`, `/ai/recommendations` and the admin calls.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/orders`, `/newsletter`, `/ai/recommendations`, the reviews and the admin calls.
 
 | Call | Request | Response |
 | --- | --- | --- |
@@ -66,6 +66,11 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `GET /products/{id}` | | `Product` |
 | `POST /products`, `PUT /products/{id}` (admin) | `Product` without `id`, `rating` and `reviewCount` | `Product` |
 | `DELETE /products/{id}` (admin) | | 2xx |
+| `GET /products/{id}/reviews` | `page, size` | `{ content: Review[], page, totalPages, totalElements }` |
+| `GET /reviews/latest` | | `Review[]`, the latest 3 with text |
+| `GET` / `PUT` / `DELETE /products/{id}/reviews/mine` | Bearer token; to save: `{ rating, text? }` | `{ allowed, review, rating, reviewCount }`. `allowed`: whether this customer had the product delivered. The last two are the product's |
+| `GET /admin/reviews` (admin) | `hidden, page, size` | the first, with `customerEmail` |
+| `PUT /admin/products/{id}/reviews/{reviewId}` (admin) | `{ hidden }` | `Review`. A hidden one doesn't count towards the rating |
 | `POST /admin/images` (admin) | multipart form, the photo as `file` | `{ image }`, to save as the product's `image` |
 | `GET /images/{id}` | | the photo |
 | `GET` / `PUT /cart` | `{ items: [{ productId, size, color, quantity }] }` | the same items plus `name, image, price, mrp, available` |

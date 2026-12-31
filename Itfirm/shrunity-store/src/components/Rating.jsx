@@ -10,7 +10,7 @@ export default function Rating({ value, count, className = '' }) {
           <Star key={n} className={`h-4 w-4 ${n <= filled ? 'fill-blush-500 text-blush-500' : 'text-ink/20'}`} />
         ))}
       </span>
-      <span className="sr-only">Rated {value} out of 5{count != null ? ` from ${count} reviews` : ''}</span>
+      <span className="sr-only">Rated {value} out of 5{count != null ? ` from ${count} ${count === 1 ? 'review' : 'reviews'}` : ''}</span>
       <span className="font-medium">{value}</span>
       {count != null && <span className="text-ink-mute">({count})</span>}
     </div>
