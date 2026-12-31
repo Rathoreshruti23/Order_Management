@@ -89,6 +89,7 @@ export function WishlistProvider({ children }) {
       let failure = null;
       try {
         await ensureLoaded(current);
+        if (!isLatest()) return; // the next person may have signed in by now
         if (change.wanted) {
           confirm(current, await wishlistService.add([id]));
         } else {
