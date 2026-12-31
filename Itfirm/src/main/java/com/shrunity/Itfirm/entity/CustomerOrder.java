@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -25,7 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "orders", indexes = @Index(name = "idx_orders_payment_check_at", columnList = "paymentCheckAt"))
+@Table(name = "orders", indexes = {@Index(name = "idx_orders_payment_check_at", columnList = "paymentCheckAt"),
+        @Index(name = "idx_orders_coupon_code", columnList = "couponCode")})
 @Getter
 @Setter
 public class CustomerOrder {
@@ -65,6 +67,15 @@ public class CustomerOrder {
     @Column(nullable = false)
     private int shippingFee;
 
+    /** Null without a coupon. */
+    @Column(length = 20)
+    private String couponCode;
+
+    /** What the coupon took off the items. */
+    @Column(nullable = false)
+    @ColumnDefault("0") // for orders from before coupons existed
+    private int discount;
+
     @Column(nullable = false)
     private int total;
 
@@ -97,6 +108,12 @@ public class CustomerOrder {
         Instant end = deliveredAt.atZone(INDIA).toLocalDate().plusDays(DAYS_TO_RETURN + 1).atStartOfDay(INDIA)
                 .toInstant().minusSeconds(1);
         return Instant.now().isBefore(end) ? end : null;
+    }
+
+    /** What the customer really paid for items with these prices: each carries its share of the discount. */
+    public int paidFor(int prices) {
+        int subtotal = total - shippingFee + discount;
+        return prices - (int) ((long) prices * discount / subtotal);
     }
 
     public boolean isPaidOnline() {

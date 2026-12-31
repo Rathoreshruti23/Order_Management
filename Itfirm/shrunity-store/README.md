@@ -50,7 +50,7 @@ src/
 
 ## Backend contract (change paths in `src/services/*`)
 
-The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/wishlist`, `/orders`, `/newsletter`, `/ai/recommendations`, the reviews and the admin calls.
+The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/products`, `/products/{id}`, `/cart`, `/wishlist`, `/coupons`, `/orders`, `/newsletter`, `/ai/recommendations`, the reviews and the admin calls.
 
 | Call | Request | Response |
 | --- | --- | --- |
@@ -77,7 +77,10 @@ The backend currently provides `/auth/login`, `/auth/register`, `/auth/me`, `/au
 | `GET /wishlist` | Bearer token | `[productId]`, oldest first |
 | `POST /wishlist` | `{ productIds }` to add | the whole wishlist |
 | `DELETE /wishlist/{productId}` | Bearer token | 204 |
-| `POST /orders` | `{ items, shippingAddress, paymentMethod }`, method `COD` or `ONLINE` | `Order`. An `ONLINE` one is `Awaiting payment` and is cancelled if not paid within 30 minutes |
+| `POST /coupons/check` | `{ code, items }` | `{ code, discount }`, or 400 with the reason |
+| `GET` / `POST /admin/coupons` (admin) | `{ code, percent or amount, maxDiscount?, minOrder?, lastDay?, maxUses? }` | the coupons, or the new one |
+| `PUT` / `DELETE /admin/coupons/{id}` (admin) | `{ active }` | 204. Only an unused one can be deleted |
+| `POST /orders` | `{ items, shippingAddress, paymentMethod, couponCode? }`, method `COD` or `ONLINE` | `Order`. An `ONLINE` one is `Awaiting payment` and is cancelled if not paid within 30 minutes |
 | `GET /orders/payment-methods` | | `["COD", "ONLINE"]`, or only `COD` if the backend has no Razorpay keys |
 | `POST /orders/{id}/pay` | | `{ order, checkout }` to open Razorpay's window; `checkout` is null if nothing is left to pay |
 | `POST /orders/{id}/check-payment` | | `Order`, after asking Razorpay whether it's paid |

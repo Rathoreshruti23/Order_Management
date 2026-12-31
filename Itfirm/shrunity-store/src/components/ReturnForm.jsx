@@ -17,7 +17,10 @@ export default function ReturnForm({ order, onDone, onCancel }) {
   const [busy, setBusy] = useState(false);
 
   const cash = order.paymentMethod === 'COD';
-  const refund = order.items.reduce((sum, it, i) => sum + it.price * quantities[i], 0);
+  const priceOf = (counts) => order.items.reduce((sum, it, i) => sum + it.price * counts[i], 0);
+  const chosen = priceOf(quantities);
+  // Less their share of the coupon. Keep in step with CustomerOrder.paidFor
+  const refund = chosen - Math.floor((chosen * (order.discount || 0)) / priceOf(order.items.map((it) => it.quantity)));
   const setQuantity = (line, quantity) => setQuantities((all) => all.map((q, i) => (i === line ? quantity : q)));
   const set = (name) => (e) => setForm((f) => ({ ...f, [name]: e.target.value }));
 
@@ -67,7 +70,7 @@ export default function ReturnForm({ order, onDone, onCancel }) {
         <textarea id={`${id}-details`} rows={2} maxLength={500} value={form.details} onChange={set('details')} className="field" />
       </div>
       {cash && <Field label="UPI ID for your refund" name="upiId" maxLength={100} placeholder="name@bank" autoComplete="off" hint="You paid in cash, so we'll send the money here." value={form.upiId} onChange={set('upiId')} />}
-      <p>{refund > 0 && <span className="font-medium">Refund: {formatINR(refund)}. </span>}Items need to be unused, with their tags. Shipping isn&apos;t refunded. You can ask once per order, so include everything you want to return.</p>
+      <p>{refund > 0 && <span className="font-medium">Refund: {formatINR(refund)}{order.discount > 0 && ', after your coupon'}. </span>}Items need to be unused, with their tags. Shipping isn&apos;t refunded. You can ask once per order, so include everything you want to return.</p>
       {error && <p className="rounded-xl bg-red-50 p-3 text-red-900" role="alert">{error}</p>}
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={busy} className="btn btn-primary">{busy ? 'Sending…' : 'Ask for a return'}</button>

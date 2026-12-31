@@ -37,7 +37,7 @@ function OrderCard({ order, busy, onChange, onReturnChange }) {
         </div>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-4">
-        <p className="text-sm"><span className="font-semibold">Total {formatINR(order.total)}</span><span className="text-ink-soft">, {order.shippingFee ? `including ${formatINR(order.shippingFee)} shipping` : 'free shipping'}, {order.paymentMethod === 'COD' ? 'cash on delivery' : `online payment: ${order.paymentStatus.toLowerCase()}`}</span></p>
+        <p className="text-sm"><span className="font-semibold">Total {formatINR(order.total)}</span><span className="text-ink-soft">, {order.shippingFee ? `including ${formatINR(order.shippingFee)} shipping` : 'free shipping'}, {order.couponCode && `${formatINR(order.discount)} off with ${order.couponCode}, `}{order.paymentMethod === 'COD' ? 'cash on delivery' : `online payment: ${order.paymentStatus.toLowerCase()}`}</span></p>
         <div className="flex flex-wrap gap-2">
           {order.nextStatuses.map((s) => (
             <button key={s} type="button" disabled={busy} onClick={() => onChange(order, s)} className={`btn ${s === 'Cancelled' ? 'btn-outline' : 'btn-primary'}`}>{ACTIONS[s] || s}<span className="sr-only"> #{order.id}</span></button>

@@ -105,7 +105,7 @@ export default function Orders() {
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-3">
                   {o.cancellable ? <button type="button" onClick={() => cancel(o)} disabled={busyId === o.id} className="text-sm underline underline-offset-4 hover:text-red-700 disabled:opacity-60">Cancel order<span className="sr-only"> #{o.id}</span></button>
                     : o.returnBefore && returningId !== o.id ? <button type="button" onClick={() => setReturningId(o.id)} className="text-sm underline underline-offset-4">Return items<span className="sr-only"> of order #{o.id}</span> until {new Date(o.returnBefore).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}</button> : <span />}
-                  <p className="font-semibold">Total {formatINR(o.total)}{PAYMENT_NOTES[o.paymentStatus] && <span className="font-normal text-ink-soft">, {PAYMENT_NOTES[o.paymentStatus]}</span>}</p>
+                  <p className="font-semibold">Total {formatINR(o.total)}{PAYMENT_NOTES[o.paymentStatus] && <span className="font-normal text-ink-soft">, {PAYMENT_NOTES[o.paymentStatus]}</span>}{o.couponCode && <span className="block text-right text-sm font-normal text-ink-soft">{formatINR(o.discount)} off with {o.couponCode}</span>}</p>
                 </div>
                 {returningId === o.id && <ReturnForm order={o} onDone={returnSent} onCancel={() => setReturningId(null)} />}
                 {o.orderReturn && <ReturnStatus order={o} onChange={replace} />}

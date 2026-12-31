@@ -1,13 +1,16 @@
 package com.shrunity.Itfirm.Service;
 
 import com.shrunity.Itfirm.DTO.request.CartItemRequest;
+import com.shrunity.Itfirm.DTO.request.CouponCheckRequest;
 import com.shrunity.Itfirm.DTO.request.OrderRequest;
 import com.shrunity.Itfirm.DTO.response.AdminOrderResponse;
+import com.shrunity.Itfirm.DTO.response.CouponCheckResponse;
 import com.shrunity.Itfirm.DTO.response.OrderResponse;
 import com.shrunity.Itfirm.DTO.response.PageResponse;
 import com.shrunity.Itfirm.Repository.OrderRepository;
 import com.shrunity.Itfirm.Repository.ProductRepository;
 import com.shrunity.Itfirm.Service.OrderEmails.News;
+import com.shrunity.Itfirm.entity.Coupon;
 import com.shrunity.Itfirm.entity.CustomerOrder;
 import com.shrunity.Itfirm.entity.OrderItem;
 import com.shrunity.Itfirm.entity.OrderReturn;
@@ -42,6 +45,7 @@ public class OrderService {
     private final ProductRepository productRepository;
     private final CartService cartService;
     private final StockService stockService;
+    private final CouponService couponService;
     private final OrderAnnouncer announcer;
     private final RazorpayClient razorpay;
 
@@ -58,9 +62,12 @@ public class OrderService {
         if (!paymentMethods().contains(request.paymentMethod())) {
             throw new InvalidOrderException("Online payment isn't available right now. Choose cash on delivery.");
         }
+        boolean withCoupon = request.couponCode() != null && !request.couponCode().isBlank();
+        Coupon coupon = withCoupon ? couponService.find(user, request.couponCode(), true) : null; // has to come first
         List<OrderItem> items = request.items().stream().map(this::toOrderItem).toList();
         stockService.take(items);
-        int subtotal = items.stream().mapToInt(i -> i.getPrice() * i.getQuantity()).sum();
+        int subtotal = subtotal(items);
+        int discount = coupon == null ? 0 : CouponService.discount(coupon, subtotal);
         int shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
 
         CustomerOrder order = new CustomerOrder();
@@ -69,7 +76,9 @@ public class OrderService {
         order.setShippingAddress(request.shippingAddress());
         order.getItems().addAll(items);
         order.setShippingFee(shippingFee);
-        order.setTotal(subtotal + shippingFee);
+        order.setCouponCode(coupon == null ? null : coupon.getCode());
+        order.setDiscount(discount);
+        order.setTotal(subtotal - discount + shippingFee);
         boolean online = ONLINE.equals(request.paymentMethod());
         if (online) {
             order.setStatus(OrderStatus.AWAITING_PAYMENT);
@@ -83,6 +92,18 @@ public class OrderService {
             announcer.announce(News.PLACED, order);
         }
         return OrderResponse.from(order);
+    }
+
+    /** What a coupon would take off these items for this customer. */
+    @Transactional(readOnly = true)
+    public CouponCheckResponse checkCoupon(User user, CouponCheckRequest request) {
+        Coupon coupon = couponService.find(user, request.code(), false);
+        int subtotal = subtotal(request.items().stream().map(this::toOrderItem).toList());
+        return new CouponCheckResponse(coupon.getCode(), CouponService.discount(coupon, subtotal));
+    }
+
+    private static int subtotal(List<OrderItem> items) {
+        return items.stream().mapToInt(i -> i.getPrice() * i.getQuantity()).sum();
     }
 
     @Transactional(readOnly = true)

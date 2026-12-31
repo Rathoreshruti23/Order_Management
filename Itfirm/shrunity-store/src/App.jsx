@@ -16,6 +16,7 @@ import Orders from './pages/Orders';
 import AdminOrders from './pages/AdminOrders';
 import AdminProducts from './pages/AdminProducts';
 import AdminProductForm from './pages/AdminProductForm';
+import AdminCoupons from './pages/AdminCoupons';
 import AdminNewsletter from './pages/AdminNewsletter';
 import AdminReviews from './pages/AdminReviews';
 import NewsletterLink from './pages/NewsletterLink';
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
         <Route path="admin/products/new" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
         <Route path="admin/products/:id" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
+        <Route path="admin/coupons" element={<AdminRoute><AdminCoupons /></AdminRoute>} />
         <Route path="admin/newsletter" element={<AdminRoute><AdminNewsletter /></AdminRoute>} />
         <Route path="admin/reviews" element={<AdminRoute><AdminReviews /></AdminRoute>} />
         <Route path="newsletter/confirm" element={<NewsletterLink key="confirm" action="confirm" />} />

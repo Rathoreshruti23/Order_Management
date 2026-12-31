@@ -49,7 +49,7 @@ public class ReturnService {
         orderReturn.setRequestedAt(Instant.now());
         orderReturn.setReason(request.reason());
         orderReturn.setDetails(request.details() == null || request.details().isBlank() ? null : request.details().trim());
-        orderReturn.setRefund(refund);
+        orderReturn.setRefund(order.paidFor(refund));
         if (!order.isPaidOnline()) {
             orderReturn.setUpiId(checkedUpiId(request.upiId()));
         }

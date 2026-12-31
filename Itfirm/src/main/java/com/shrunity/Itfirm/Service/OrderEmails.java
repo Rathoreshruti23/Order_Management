@@ -96,13 +96,14 @@ public class OrderEmails {
         return """
                 Order #%d
                 %s
-                Shipping: %s
+                %sShipping: %s
                 Total: %s%s
 
                 Deliver to:
                 %s
                 %s
                 %s, %s %s""".formatted(order.id(), items,
+                order.couponCode() == null ? "" : "Coupon " + order.couponCode() + ": -" + rupees(order.discount()) + "\n",
                 order.shippingFee() == 0 ? "free" : rupees(order.shippingFee()),
                 rupees(order.total()), cash(order) ? " (cash on delivery)" : " (paid online)",
                 a.getFullName(), a.getLine1(), a.getCity(), a.getState(), a.getPincode());

@@ -15,7 +15,8 @@ function stockNote({ available, qty }) {
   return available <= LOW_STOCK ? `Only ${available} left` : '';
 }
 
-export function OrderSummary({ children }) {
+// coupon: { code, discount }, or null.
+export function OrderSummary({ coupon = null, children }) {
   const { subtotal, savings, shipping, total } = useCart();
   return (
     <aside className="h-fit rounded-3xl bg-white p-6" aria-label="Order summary">
@@ -23,8 +24,9 @@ export function OrderSummary({ children }) {
       <dl className="mt-4 space-y-2 text-sm">
         <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatINR(subtotal)}</dd></div>
         {savings > 0 && <div className="flex justify-between text-blush-600"><dt>You save</dt><dd>{formatINR(savings)}</dd></div>}
+        {coupon && <div className="flex justify-between text-blush-600"><dt>Coupon {coupon.code}</dt><dd>−{formatINR(coupon.discount)}</dd></div>}
         <div className="flex justify-between"><dt>Shipping</dt><dd>{shipping === 0 ? 'Free' : formatINR(shipping)}</dd></div>
-        <div className="flex justify-between border-t border-ink/10 pt-3 text-base font-semibold"><dt>Total</dt><dd>{formatINR(total)}</dd></div>
+        <div className="flex justify-between border-t border-ink/10 pt-3 text-base font-semibold"><dt>Total</dt><dd>{formatINR(total - (coupon?.discount ?? 0))}</dd></div>
       </dl>
       {shipping > 0 && <p className="mt-3 text-xs text-ink-soft">Add {formatINR(FREE_SHIPPING_THRESHOLD - subtotal)} more for free shipping.</p>}
       {children}
@@ -82,6 +84,7 @@ export default function Cart() {
             <button type="button" onClick={() => navigate('/checkout')} className="btn btn-primary py-3">Proceed to Checkout</button>
             <Link to="/products" className="btn btn-outline py-3">Continue shopping</Link>
           </div>
+          <p className="mt-4 text-xs text-ink-soft">Have a coupon? Add it at checkout.</p>
         </OrderSummary>
       </div>
     </div>

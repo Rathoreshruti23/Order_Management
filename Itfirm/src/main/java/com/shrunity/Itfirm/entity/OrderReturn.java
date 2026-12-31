@@ -39,7 +39,7 @@ public class OrderReturn {
     @Column(name = "return_details", length = 500)
     private String details;
 
-    /** The price of the returned items, in rupees. Shipping isn't refunded. */
+    /** What the customer paid for the returned items, in rupees. Shipping isn't refunded. */
     @Column(name = "return_refund")
     private Integer refund;
 
