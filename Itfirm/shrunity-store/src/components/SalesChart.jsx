@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatINR } from '../utils/format';
 
 const HEIGHT = 200;
@@ -22,11 +22,20 @@ function shortINR(value, [, step], highest) {
 // bars: [{ key, label, name, sales, orders }], oldest first. label goes under the chart, name into the details.
 export default function SalesChart({ title, bars, columnName }) {
   const [active, setActive] = useState(null);
+  const plot = useRef(null);
   const ticks = ticksFor(Math.max(...bars.map((b) => b.sales)));
   const top = ticks[ticks.length - 1];
   const every = Math.ceil(bars.length / (bars.length > 7 ? 5 : 7)); // these fit on a phone
   const shown = active != null ? bars[active] : null;
   const center = (i) => ((i + 0.5) / bars.length) * 100;
+
+  // After a tap the details stay until the next tap elsewhere.
+  useEffect(() => {
+    if (active == null) return undefined;
+    const onDown = (e) => { if (!plot.current?.contains(e.target)) setActive(null); };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [active]);
 
   const onKeyDown = (e) => {
     const last = bars.length - 1;
@@ -44,7 +53,7 @@ export default function SalesChart({ title, bars, columnName }) {
           {ticks.map((t) => <span key={t} className="absolute right-2 translate-y-1/2" style={{ bottom: `${(t / top) * 100}%` }}>{shortINR(t, ticks, top)}</span>)}
         </div>
         <div className="min-w-0 flex-1">
-          <div role="group" tabIndex={0} aria-label={`${title}. Use the left and right arrow keys to read each bar.`} onKeyDown={onKeyDown} onFocus={(e) => e.target.matches(':focus-visible') && setActive((a) => a ?? bars.length - 1)} onBlur={() => setActive(null)} onPointerLeave={() => setActive(null)} className="relative" style={{ height: HEIGHT }}>
+          <div ref={plot} role="group" tabIndex={0} aria-label={`${title}. Use the left and right arrow keys to read each bar.`} onKeyDown={onKeyDown} onFocus={(e) => e.target.matches(':focus-visible') && setActive((a) => a ?? bars.length - 1)} onBlur={() => setActive(null)} onPointerLeave={(e) => e.pointerType !== 'touch' && setActive(null)} className="relative" style={{ height: HEIGHT }}>
             {ticks.map((t) => <div key={t} className={`absolute inset-x-0 h-px ${t === 0 ? 'bg-ink/30' : 'bg-ink/10'}`} style={{ bottom: `${(t / top) * 100}%` }} />)}
             <div className="absolute inset-0 flex">
               {bars.map((b, i) => (

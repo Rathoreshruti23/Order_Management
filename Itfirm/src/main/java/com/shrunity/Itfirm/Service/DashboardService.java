@@ -55,7 +55,7 @@ public class DashboardService {
         Map<LocalDate, List<Sale>> byDay = sales.stream()
                 .collect(Collectors.groupingBy(s -> LocalDate.ofInstant(s.createdAt(), INDIA)));
         return new DashboardResponse(total(sales), sales.size(), total(before), before.size(),
-                sales.stream().filter(s -> RETURNED.contains(String.valueOf(s.returnStatus()))).mapToLong(Sale::refund).sum(),
+                orderRepository.sumRefunds(RETURNED, start, now),
                 first.datesUntil(today.plusDays(1)).map(d -> {
                     List<Sale> ofDay = byDay.getOrDefault(d, List.of());
                     return new Day(d, total(ofDay), ofDay.size());

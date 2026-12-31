@@ -53,14 +53,22 @@ public interface OrderRepository extends JpaRepository<CustomerOrder, Long> {
 
     long countByOrderReturnStatusIn(Collection<String> statuses);
 
-    /** What the dashboard needs of an order. returnStatus and refund are null without a return. */
-    record Sale(Instant createdAt, int total, String returnStatus, Integer refund) {
+    /** What the dashboard needs of an order. */
+    record Sale(Instant createdAt, int total) {
     }
 
-    @Query("select new com.shrunity.Itfirm.Repository.OrderRepository$Sale(o.createdAt, o.total,"
-            + " o.orderReturn.status, o.orderReturn.refund)"
+    @Query("select new com.shrunity.Itfirm.Repository.OrderRepository$Sale(o.createdAt, o.total)"
             + " from CustomerOrder o where o.status in :statuses and o.createdAt >= :from and o.createdAt < :to")
     List<Sale> findSales(Collection<String> statuses, Instant from, Instant to);
+
+    /**
+     * The refunds for items that came back in this time, whenever they were ordered. Returns from before the arrival
+     * was recorded go by the day they were asked for.
+     */
+    @Query("select coalesce(sum(o.orderReturn.refund), 0) from CustomerOrder o where o.orderReturn.status in :returned"
+            + " and coalesce(o.orderReturn.receivedAt, o.orderReturn.requestedAt) >= :from"
+            + " and coalesce(o.orderReturn.receivedAt, o.orderReturn.requestedAt) < :to")
+    long sumRefunds(Collection<String> returned, Instant from, Instant to);
 
     /** pieces leaves out the ones that were sent back. name and image are as they were when ordered. */
     record SoldProduct(Long productId, String name, String image, long pieces) {

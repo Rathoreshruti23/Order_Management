@@ -100,10 +100,42 @@ class DashboardApiTests {
 		if (returnStatus != null) {
 			OrderReturn r = new OrderReturn();
 			r.setStatus(returnStatus);
+			r.setReceivedAt(at.plusSeconds(1));
 			r.setRefund(100);
 			o.setOrderReturn(r);
 		}
 		orderRepository.save(o);
+	}
+
+	private void returned(Instant orderedAt, Instant receivedAt, String status, int refund) {
+		CustomerOrder o = new CustomerOrder();
+		o.setUser(boss);
+		o.setCreatedAt(orderedAt);
+		o.setStatus(OrderStatus.DELIVERED);
+		o.setPaymentMethod("COD");
+		o.setTotal(5000);
+		OrderReturn r = new OrderReturn();
+		r.setStatus(status);
+		r.setRequestedAt(orderedAt.plus(Duration.ofDays(1)));
+		r.setReceivedAt(receivedAt);
+		r.setRefund(refund);
+		o.setOrderReturn(r);
+		orderRepository.save(o);
+	}
+
+	@Test
+	void countsRefundsByTheDayTheItemsCameBack() {
+		Instant now = Instant.now().minusSeconds(1);
+		Instant start = LocalDate.now(INDIA).minusDays(6).atStartOfDay(INDIA).toInstant();
+		Instant longAgo = now.minus(Duration.ofDays(20));
+		returned(longAgo, now, OrderReturn.REFUND_DUE, 1);
+		returned(longAgo, start, OrderReturn.REFUNDED, 20);
+		returned(longAgo, start.minusSeconds(1), OrderReturn.REFUNDED, 300);
+		returned(start, null, OrderReturn.APPROVED, 4000);
+		returned(start, null, OrderReturn.REFUNDED, 50000); // from before receivedAt was recorded: goes by the request
+
+		dashboard(7).body("refunds", equalTo(50021)).body("sales", equalTo(10000));
+		dashboard(30).body("refunds", equalTo(50321));
 	}
 
 	private ValidatableResponse dashboard(int days) {

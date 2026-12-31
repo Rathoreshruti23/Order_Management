@@ -8,7 +8,7 @@ import java.util.List;
  *
  * @param sales         what the orders of these days cost, with shipping and after coupons, in rupees
  * @param previousSales the same for as many days before them, up to the same time of day
- * @param refunds       what was, or is about to be, sent back for returned items of these orders
+ * @param refunds       what was, or is about to be, sent back for items that came back on these days, whenever ordered
  * @param days          every day, oldest first, in Indian time
  * @param toShip        orders to ship now, whenever they were placed. The fields after it are about now too
  */

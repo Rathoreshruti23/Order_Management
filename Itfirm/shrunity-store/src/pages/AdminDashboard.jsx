@@ -96,7 +96,7 @@ export default function AdminDashboard() {
             <Tile label="Sales" value={formatINR(data.sales)} note={change(data.sales, data.previousSales, days)} />
             <Tile label="Orders" value={data.orders.toLocaleString('en-IN')} note={change(data.orders, data.previousOrders, days)} />
             <Tile label="Average order" value={data.orders ? formatINR(data.sales / data.orders) : '–'} />
-            <Tile label="Refunded for returns" value={formatINR(data.refunds)} note="Not taken off the sales" />
+            <Tile label="Refunded for returns" value={formatINR(data.refunds)} note="For items that came back in these days. Not taken off the sales" />
           </div>
           <SalesChart key={days} title={days > 31 ? 'Sales per week' : 'Sales per day'} columnName={days > 31 ? 'Week' : 'Day'} bars={bars} />
           <p className="text-sm text-ink-soft">Sales are what customers pay, with shipping and after coupons. Cash on delivery counts from the day it was ordered. Cancelled and unpaid orders don&apos;t count.</p>
